@@ -19,10 +19,4 @@ La lecture automatique de captures nécessite un service externe et n'est pas ac
 
 ## Lancer ou publier
 
-Ouvrir `public/index.html` directement dans un navigateur, ou publier le dossier `public/` sur GitHub Pages.
-
-## Pistes pour la suite
-
-- Comptes avec mot de passe (l'identifiant pilote seul donne accès aux carrières)
-- Passage à la saison suivante avec le même pilote
-- Modification du pilote et de l'écurie en cours de carrière
+Ouvrir `index.html` directement dans un navigateur, ou consulter le site publié sur GitHub Pages.
