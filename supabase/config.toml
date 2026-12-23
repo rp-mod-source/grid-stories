@@ -1,0 +1,4 @@
+project_id = "iyuemlgdknbnkoaohhxy"
+
+[functions.grid-stories]
+verify_jwt = false
