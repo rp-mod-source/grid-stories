@@ -1,0 +1,1750 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GRID STORIES — YOUR CAREER. YOUR STORY.</title>
+  <meta name="description" content="Suivez votre carrière F1 25 en solo ou à deux : résultats, classements, conférences de presse et articles." />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg-black: #09090b;
+      --bg-anthracite: #18181b;
+      --bg-card: #222226;
+      --border: #323238;
+      --text-white: #f4f4f5;
+      --text-muted: #a1a1aa;
+      --accent-red: #e10600;
+      --text-red: #ff5a52;
+      --accent-green: #00d26a;
+      --accent-amber: #f59e0b;
+      --safe-bottom: env(safe-area-inset-bottom, 16px);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg-black);
+      color: var(--text-white);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.4;
+    }
+    button { font-family: inherit; }
+    :focus-visible { outline: 2px solid var(--text-white); outline-offset: 2px; }
+
+    /* Écran de démarrage */
+    #splash-screen {
+      position: fixed; inset: 0; z-index: 9999;
+      background: var(--bg-black);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      transition: opacity 0.6s ease, visibility 0.6s ease;
+    }
+    #splash-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+    .splash-title {
+      font-size: clamp(1.9rem, 10vw, 2.8rem); font-weight: 900; letter-spacing: 0.14em; text-transform: uppercase; text-align: center;
+      background: linear-gradient(90deg, #ffffff 0%, #e10600 50%, #ff4d4d 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      animation: fadeScale 1.2s ease-out forwards;
+    }
+    .splash-sub {
+      margin-top: 10px; font-size: 0.85rem; letter-spacing: 0.3em; color: var(--text-muted); text-align: center;
+      opacity: 0; animation: fadeIn 0.8s ease 0.6s forwards;
+    }
+
+    @keyframes fadeScale {
+      0% { opacity: 0; transform: scale(0.88); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes fadeIn { to { opacity: 1; } }
+
+    /* Écrans */
+    .screen { display: none; padding: 20px 16px calc(92px + var(--safe-bottom)); max-width: 600px; margin: 0 auto; }
+    .screen.active { display: block; }
+    .screen.full-center { display: none; min-height: calc(100vh - 54px); flex-direction: column; justify-content: center; padding: 24px; }
+    .screen.full-center.active { display: flex; }
+    .screen h2 { margin-bottom: 16px; }
+
+    /* Barre supérieure & sauvegarde */
+    .top-bar {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(9, 9, 11, 0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .brand-mini { font-weight: 900; font-style: italic; letter-spacing: 1px; font-size: 1.05rem; cursor: pointer; background: none; border: none; color: inherit; }
+    .brand-mini span { color: var(--accent-red); }
+    .sync-pill {
+      font-size: 0.72rem; padding: 4px 10px; border-radius: 99px;
+      background: var(--bg-anthracite); border: 1px solid var(--border);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-green); }
+    .sync-dot.saving { background: var(--accent-amber); animation: pulse 1s infinite; }
+    .sync-dot.error { background: var(--accent-red); }
+    @keyframes pulse { 50% { opacity: 0.3; } }
+
+    /* Accueil */
+    .hero-choice {
+      width: 100%; padding: 36px 24px; margin-bottom: 18px;
+      background: linear-gradient(135deg, var(--bg-anthracite), #121215);
+      border: 1px solid var(--border); border-left: 5px solid var(--accent-red);
+      border-radius: 16px; text-align: left; color: var(--text-white);
+      cursor: pointer; transition: transform 0.15s;
+    }
+    .hero-choice:active { transform: scale(0.98); }
+    .hero-choice h2 { font-size: 1.6rem; font-weight: 900; font-style: italic; letter-spacing: 1px; margin: 0; }
+    .hero-choice p { color: var(--text-muted); font-size: 0.9rem; margin-top: 6px; }
+    .pilot-line { text-align: center; font-size: 0.85rem; color: var(--text-muted); overflow-wrap: anywhere; }
+    .link-btn { background: none; border: none; color: var(--text-white); text-decoration: underline; font-size: inherit; cursor: pointer; padding: 8px 4px; }
+
+    /* Cartes & boutons */
+    .card {
+      background: var(--bg-anthracite); border: 1px solid var(--border);
+      border-radius: 14px; padding: 16px; margin-bottom: 14px; overflow-wrap: anywhere;
+    }
+    .card-title {
+      font-size: 0.95rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
+      margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .card-title:last-child { margin-bottom: 0; }
+    .muted { color: var(--text-muted); font-size: 0.85rem; }
+    .error-text { color: #ff6b6b; font-size: 0.9rem; }
+    .busy-text { color: var(--accent-amber); font-size: 0.9rem; }
+    .row { display: flex; gap: 8px; margin-top: 12px; }
+    .section-label { margin: 20px 0 10px; font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      width: 100%; padding: 14px 18px; border-radius: 10px; border: none;
+      font-size: 0.95rem; font-weight: 700; cursor: pointer; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn-primary { background: var(--accent-red); color: #fff; }
+    .btn-secondary { background: var(--bg-card); color: var(--text-white); border: 1px solid var(--border); }
+    .btn-danger { background: #3f1515; color: #ff6b6b; border: 1px solid #7f1d1d; }
+    .btn-sm { padding: 8px 12px; font-size: 0.8rem; width: auto; min-height: 40px; }
+    .btn + .btn { margin-top: 10px; }
+    .row .btn + .btn { margin-top: 0; }
+    .btn-choice { text-transform: none; letter-spacing: 0; font-weight: 500; text-align: left; justify-content: flex-start; margin-top: 8px; }
+    .btn-choice.chosen { border-color: var(--accent-red); background: rgba(225, 6, 0, 0.18); opacity: 1; }
+    button.card { display: block; width: 100%; text-align: left; color: inherit; font-size: inherit; cursor: pointer; }
+
+    /* Formulaires */
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; font-weight: 600; }
+    .field input, .field select, .result-row input, .result-row select {
+      width: 100%; padding: 12px; border-radius: 10px;
+      background: var(--bg-black); border: 1px solid var(--border);
+      color: var(--text-white); font-size: 1rem; font-family: inherit;
+    }
+    .field input[type="color"] { height: 48px; padding: 6px; }
+
+    /* Relevé d'une session */
+    .result-row { display: grid; grid-template-columns: 60px 1fr 44px; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .result-row input, .result-row select { padding: 10px 8px; min-width: 0; }
+    .result-row .wide { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .result-row.incident { grid-template-columns: 1fr 44px; }
+    .result-row.incident .wide { grid-template-columns: 1fr; }
+    .icon-btn { background: var(--bg-card); color: #ff6b6b; border: 1px solid var(--border); border-radius: 10px; font-size: 1.1rem; cursor: pointer; }
+
+    /* Pilotes & jauges */
+    .driver-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .avatar { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: var(--bg-card); display: flex; align-items: center; justify-content: center; font-weight: 900; flex: 0 0 auto; }
+    .team-logo { width: 36px; height: 36px; object-fit: contain; margin-left: auto; }
+    .gauge { display: grid; grid-template-columns: 110px 1fr 30px; align-items: center; gap: 10px; font-size: 0.8rem; margin-top: 8px; }
+    .gauge-track { height: 6px; border-radius: 6px; background: var(--bg-card); overflow: hidden; }
+    .gauge-fill { height: 100%; background: var(--text-white); }
+    .gauge-fill.pressure { background: var(--accent-amber); }
+
+    /* Statuts Lobby Coop */
+    .grid-ready { color: var(--accent-green); font-size: 2rem; font-weight: 900; text-align: center; letter-spacing: 2px; }
+    .waiting-text { color: var(--accent-amber); font-size: 1.25rem; font-weight: 800; text-align: center; }
+
+    /* Navigation basse */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 200;
+      background: rgba(15, 15, 18, 0.96); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex; overflow-x: auto; padding: 8px 6px var(--safe-bottom); gap: 4px;
+    }
+    .nav-item {
+      flex: 1 0 auto; min-width: 74px; min-height: 44px; padding: 8px 6px;
+      background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-muted);
+      font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
+      border-radius: 8px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    }
+    .nav-item.active { color: #fff; background: rgba(225, 6, 0, 0.18); border-bottom-color: var(--accent-red); }
+
+    /* Tableaux */
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 10px 6px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--text-muted); font-size: 0.72rem; text-transform: uppercase; white-space: nowrap; }
+    .pos-cell { font-weight: 900; color: var(--text-red); width: 32px; }
+    tr.mine td { background: rgba(225, 6, 0, 0.1); }
+    .driver-cell { display: flex; align-items: center; gap: 10px; }
+    .driver-cell .muted { font-size: 0.75rem; }
+    img.avatar { object-position: 50% 20%; }
+    .avatar.small { width: 40px; height: 40px; font-size: 0.8rem; border: 2px solid var(--border); }
+
+    /* Modification de la grille */
+    .grid-row { display: grid; grid-template-columns: 64px 1fr 44px; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+    .grid-row .names { display: grid; gap: 6px; min-width: 0; }
+    .grid-row .names input { width: 100%; min-width: 0; padding: 10px 8px; border-radius: 10px; background: var(--bg-black); border: 1px solid var(--border); color: var(--text-white); font-size: 1rem; font-family: inherit; }
+    .grid-row .icon-btn { height: 44px; }
+    .photo-pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.68rem; color: var(--text-muted); cursor: pointer; }
+    .photo-pick .label { text-decoration: underline; }
+    .photo-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    .photo-pick:focus-within { outline: 2px solid var(--text-white); outline-offset: 2px; border-radius: 8px; }
+    .grid-actions { position: sticky; bottom: calc(50px + var(--safe-bottom)); z-index: 50; background: var(--bg-black); padding: 10px 0; margin-top: 0; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ÉCRAN DE DÉMARRAGE -->
+  <div id="splash-screen">
+    <div class="splash-title">GRID STORIES</div>
+    <div class="splash-sub">YOUR CAREER. YOUR STORY.</div>
+  </div>
+
+  <!-- BARRE SUPÉRIEURE -->
+  <header id="app-header" class="top-bar" style="display:none;">
+    <button class="brand-mini" id="header-home-btn" aria-label="Grid Stories, retour à l'accueil">GRID <span>STORIES</span></button>
+    <div class="sync-pill" id="sync-indicator" role="status">
+      <span class="sync-dot" id="sync-dot"></span>
+      <span id="sync-text">Synchronisé</span>
+    </div>
+  </header>
+
+  <!-- 1. PROFIL JOUEUR -->
+  <section id="screen-auth" class="screen full-center">
+    <div style="text-align:center; margin-bottom:28px;">
+      <h1 class="splash-title" style="font-size:2rem; animation:none;">GRID STORIES</h1>
+      <p class="muted" style="margin-top:6px;">Vos carrières sont enregistrées uniquement dans ce navigateur</p>
+    </div>
+    <form class="card" id="auth-form">
+      <div class="field"><label for="auth-email">Pseudo ou Email pilote</label><input type="text" id="auth-email" placeholder="pilote@gridstories.app" maxlength="120" autocapitalize="none" autocomplete="username" /></div>
+      <button class="btn btn-primary" id="btn-login">Continuer</button>
+      <p class="muted" style="margin-top:12px;">Il n'y a pas de mot de passe : choisissez un identifiant difficile à deviner.</p>
+      <p id="auth-error" class="error-text" style="margin-top:10px; text-align:center;" role="alert"></p>
+    </form>
+  </section>
+
+  <!-- 2. ACCUEIL -->
+  <section id="screen-home" class="screen full-center">
+    <button class="hero-choice" id="btn-go-solo">
+      <h2>SOLO CAREER</h2>
+      <p>3 emplacements de sauvegarde • Carrière F1 25 personnelle</p>
+    </button>
+    <button class="hero-choice" id="btn-go-coop">
+      <h2>COOP CAREER</h2>
+      <p>5 emplacements de sauvegarde • Deux pilotes sur le même appareil</p>
+    </button>
+    <p class="pilot-line">Pilote : <strong id="home-player"></strong> <button class="link-btn" id="btn-logout">Changer</button></p>
+  </section>
+
+  <!-- 3. MENU SOLO -->
+  <section id="screen-solo-menu" class="screen">
+    <h2>SOLO CAREER</h2>
+    <button class="btn btn-primary" id="btn-solo-create">Créer une carrière</button>
+    <div class="section-label">Emplacements de sauvegarde (max 3)</div>
+    <div id="solo-slots-list"></div>
+    <button class="btn btn-secondary" style="margin-top:16px;" data-nav="screen-home">Retour accueil</button>
+  </section>
+
+  <!-- 4. MENU COOP -->
+  <section id="screen-coop-menu" class="screen">
+    <h2>COOP CAREER</h2>
+    <button class="btn btn-primary" id="btn-coop-create">Créer un salon</button>
+    <button class="btn btn-secondary" id="btn-coop-join-open">Rejoindre un salon</button>
+
+    <form id="coop-join-box" class="card" style="display:none; margin-top:14px;">
+      <div class="field"><label for="coop-join-code">Code du salon</label><input type="text" id="coop-join-code" placeholder="EX: GS-4829" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;" /></div>
+      <button class="btn btn-primary" id="btn-coop-join-submit">Rejoindre la carrière</button>
+    </form>
+
+    <div class="section-label">Salons Coop (max 5)</div>
+    <div id="coop-slots-list"></div>
+    <button class="btn btn-secondary" style="margin-top:16px;" data-nav="screen-home">Retour accueil</button>
+  </section>
+
+  <!-- 5. LOBBY COOP -->
+  <section id="screen-coop-lobby" class="screen full-center">
+    <div class="card" style="text-align:center;">
+      <p class="muted">CODE DU SALON</p>
+      <div id="lobby-code" style="font-size:2rem; font-weight:900; letter-spacing:4px; margin:8px 0;"></div>
+      <p class="muted">Le deuxième pilote saisit ce code dans « Rejoindre un salon ».</p>
+      <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+      <div id="lobby-status" class="waiting-text" role="status">EN ATTENTE DU DEUXIÈME PILOTE</div>
+      <div id="lobby-members" class="muted" style="margin-top:14px;"></div>
+      <button class="btn btn-primary" id="btn-lobby-enter" style="display:none; margin-top:20px;">Ouvrir la carrière</button>
+      <button class="btn btn-secondary" id="btn-lobby-back" style="margin-top:12px;">Retour aux salons</button>
+    </div>
+  </section>
+
+  <!-- 6. CRÉATION CARRIÈRE / PILOTE -->
+  <section id="screen-setup" class="screen">
+    <h2 id="setup-title">Configuration de la carrière</h2>
+    <div class="card">
+      <div class="card-title">Pilote</div>
+      <div class="field"><label for="setup-firstname">Prénom</label><input type="text" id="setup-firstname" maxlength="40" /></div>
+      <div class="field"><label for="setup-lastname">Nom</label><input type="text" id="setup-lastname" maxlength="40" /></div>
+      <div class="field"><label for="setup-nationality">Nationalité</label><input type="text" id="setup-nationality" placeholder="France" maxlength="40" /></div>
+      <div class="field"><label for="setup-number">Numéro</label><input type="number" id="setup-number" min="1" max="99" value="10" inputmode="numeric" /></div>
+      <div class="field"><label for="setup-avatar">Photo ou avatar</label><input type="file" id="setup-avatar" accept="image/*" /></div>
+      <div class="field"><label for="setup-dob">Date de naissance (facultatif)</label><input type="date" id="setup-dob" /></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Écurie</div>
+      <div class="field">
+        <label for="setup-team-type">Type d'écurie</label>
+        <select id="setup-team-type">
+          <option value="official">Écurie officielle</option>
+          <option value="custom">Écurie personnalisée</option>
+        </select>
+      </div>
+      <div id="official-team-fields" class="field">
+        <label for="setup-official-team">Choisir une écurie officielle</label>
+        <select id="setup-official-team"></select>
+      </div>
+      <div id="replaced-fields" class="field">
+        <label for="setup-replaced">Pilote remplacé</label>
+        <select id="setup-replaced"></select>
+      </div>
+      <div id="custom-team-fields" style="display:none;">
+        <div class="field"><label for="setup-custom-team-name">Nom de l'écurie</label><input type="text" id="setup-custom-team-name" maxlength="60" /></div>
+        <div class="field"><label for="setup-team-logo">Logo de l'écurie</label><input type="file" id="setup-team-logo" accept="image/*" /></div>
+        <div class="field"><label for="setup-team-color1">Couleur principale</label><input type="color" id="setup-team-color1" value="#e10600" /></div>
+        <div class="field"><label for="setup-team-color2">Couleur secondaire</label><input type="color" id="setup-team-color2" value="#ffffff" /></div>
+      </div>
+    </div>
+
+    <div class="card" id="championship-config-card">
+      <div class="card-title">Championnat</div>
+      <div class="field"><label for="setup-season-name">Nom de la saison</label><input type="text" id="setup-season-name" value="Saison 1 - 2025" maxlength="60" /></div>
+      <div class="field"><label for="setup-race-count">Nombre de courses</label><input type="number" id="setup-race-count" min="1" max="24" value="24" inputmode="numeric" /></div>
+      <div class="field">
+        <label for="setup-sprint">Courses sprint</label>
+        <select id="setup-sprint">
+          <option value="true">Activées</option>
+          <option value="false">Désactivées</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="setup-points">Barème de points</label>
+        <input type="text" id="setup-points" value="25,18,15,12,10,8,6,4,2,1" />
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="btn-setup-submit">Valider et lancer la carrière</button>
+    <button class="btn btn-secondary" id="btn-setup-cancel">Annuler</button>
+  </section>
+
+  <!-- 7. TABLEAU DE BORD -->
+  <main id="screen-career" class="screen">
+    <div id="career-tab-content"></div>
+  </main>
+
+  <!-- NAVIGATION BASSE (9 RUBRIQUES) -->
+  <nav id="career-nav" class="bottom-nav" style="display:none;" aria-label="Rubriques de la carrière">
+    <button class="nav-item active" data-tab="dashboard">Accueil</button>
+    <button class="nav-item" data-tab="drivers">Pilotes</button>
+    <button class="nav-item" data-tab="calendar">Calendrier</button>
+    <button class="nav-item" data-tab="standings">Classements</button>
+    <button class="nav-item" data-tab="gp">Grand Prix</button>
+    <button class="nav-item" data-tab="media">Médias</button>
+    <button class="nav-item" data-tab="paddock">Paddock</button>
+    <button class="nav-item" data-tab="history">Historique</button>
+    <button class="nav-item" data-tab="settings">Paramètres</button>
+  </nav>
+
+  <datalist id="known-drivers"></datalist>
+  <datalist id="known-teams"></datalist>
+
+  <script>
+    // ---------- Constantes ----------
+    const NETLIFY_API = {
+      careers: "/.netlify/functions/careers",
+      analyzeScreenshot: "/.netlify/functions/analyze-screenshot",
+      generateInterview: "/.netlify/functions/generate-interview",
+      generateMedia: "/.netlify/functions/generate-media"
+    };
+
+    const OFFICIAL_TEAMS = [
+      "Red Bull Racing", "Ferrari", "Mercedes-AMG", "McLaren",
+      "Aston Martin", "Alpine", "Williams", "Visa Cash App RB",
+      "Kick Sauber", "Haas F1 Team"
+    ];
+
+    // Sert à la saisie assistée et à l'orthographe des noms lus sur les captures.
+    const GRID_2025 = {
+      "Max Verstappen": "Red Bull Racing", "Yuki Tsunoda": "Red Bull Racing",
+      "Charles Leclerc": "Ferrari", "Lewis Hamilton": "Ferrari",
+      "George Russell": "Mercedes-AMG", "Andrea Kimi Antonelli": "Mercedes-AMG",
+      "Lando Norris": "McLaren", "Oscar Piastri": "McLaren",
+      "Fernando Alonso": "Aston Martin", "Lance Stroll": "Aston Martin",
+      "Pierre Gasly": "Alpine", "Franco Colapinto": "Alpine", "Jack Doohan": "Alpine",
+      "Alexander Albon": "Williams", "Carlos Sainz": "Williams",
+      "Liam Lawson": "Visa Cash App RB", "Isack Hadjar": "Visa Cash App RB",
+      "Nico Hülkenberg": "Kick Sauber", "Gabriel Bortoleto": "Kick Sauber",
+      "Esteban Ocon": "Haas F1 Team", "Oliver Bearman": "Haas F1 Team"
+    };
+
+    const TEAM_COLORS = {
+      "Red Bull Racing": "#3671c6", "Ferrari": "#e8002d", "Mercedes-AMG": "#27f4d2", "McLaren": "#ff8000",
+      "Aston Martin": "#229971", "Alpine": "#00a1e8", "Williams": "#64c4ff", "Visa Cash App RB": "#6692ff",
+      "Kick Sauber": "#52e252", "Haas F1 Team": "#b6babd"
+    };
+
+    // Ordre officiel du calendrier 2025.
+    const F1_CIRCUITS = [
+      "Australie", "Chine", "Japon", "Bahreïn", "Arabie Saoudite", "Miami",
+      "Émilie-Romagne", "Monaco", "Espagne", "Canada", "Autriche", "Grande-Bretagne",
+      "Belgique", "Hongrie", "Pays-Bas", "Italie", "Azerbaïdjan", "Singapour",
+      "États-Unis", "Mexique", "Brésil", "Las Vegas", "Qatar", "Abou Dabi"
+    ];
+    // Ordre erroné des premières carrières : sert uniquement à les reconnaître pour les corriger.
+    const OLD_CIRCUITS = [
+      "Bahreïn", "Arabie Saoudite", "Australie", "Japon", "Chine", "Miami",
+      "Émilie-Romagne", "Monaco", "Canada", "Espagne", "Autriche", "Grande-Bretagne",
+      "Hongrie", "Belgique", "Pays-Bas", "Italie", "Azerbaïdjan", "Singapour",
+      "États-Unis", "Mexique", "Brésil", "Las Vegas", "Qatar", "Abou Dabi"
+    ];
+
+    const DEFAULT_POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+    const SPRINT_POINTS = [8, 7, 6, 5, 4, 3, 2, 1];
+    const SESSIONS = { Q1: "Q1", Q2: "Q2", Q3: "Q3", GRID: "Grille", SPRINT: "Sprint", RACE: "Course finale", INCIDENTS: "Incidents" };
+    const RESULT_STATUS = { finished: "Classé", dnf: "Abandon", dsq: "Disqualifié", dns: "Non partant" };
+    const GAUGES = { reputation: "Réputation", fans: "Fans", teammateRel: "Coéquipier", managementRel: "Direction", pressure: "Pression" };
+    const INTERVIEW_TYPES = ["Conférence de presse", "Interview d'après-course", "Interview TV en paddock"];
+    const MAX_CAPTURES = 6;
+
+    // ---------- État ----------
+    const state = {
+      playerId: localStorage.getItem("gs_player_id") || null,
+      mode: null,
+      session: null,        // carrière ouverte : voir newSession()
+      pollTimer: null,
+      autosaveTimer: null,
+      currentTab: "dashboard",
+      interviewId: null,
+      setupMode: "create",  // "create" (carrière) ou "join" (pilote du 2e joueur)
+      gp: null,             // relevé en cours dans l'onglet Grand Prix
+      gridDraft: null,      // modification de la grille en cours
+      busy: null,           // texte affiché pendant une génération IA
+      notice: null          // erreur IA à afficher
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    // Tout texte saisi par un pilote ou écrit par l'IA passe par esc() avant innerHTML.
+    const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+    ));
+    const isImage = (value) => typeof value === "string" && value.startsWith("data:image/");
+    const color = (value) => /^#[0-9a-f]{6}$/i.test(value || "") ? value : "#e10600";
+    const fullName = (d) => `${d.firstName || ""} ${d.lastName || ""}`.trim();
+    const sameName = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+    const newId = () => "gs_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 9);
+
+    /** Réduit une image côté téléphone : les fonctions acceptent 6 Mo par requête au maximum. */
+    async function imageToDataUrl(file, maxSize, type = "image/jpeg") {
+      const url = URL.createObjectURL(file);
+      try {
+        const img = new Image();
+        img.src = url;
+        await img.decode();
+        const scale = Math.min(1, maxSize / Math.max(img.naturalWidth, img.naturalHeight));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+        const ctx = canvas.getContext("2d");
+        if (type === "image/jpeg") { // Le JPEG n'a pas de transparence : évite un fond noir.
+          ctx.fillStyle = "#222226";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        return canvas.toDataURL(type, 0.82);
+      } catch {
+        throw new Error(`Impossible de lire l'image « ${file.name} ».`);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+      $(id).classList.add("active");
+      $("app-header").style.display = id === "screen-auth" ? "none" : "flex";
+      $("career-nav").style.display = id === "screen-career" ? "flex" : "none";
+      $("home-player").textContent = state.playerId || "";
+      window.scrollTo(0, 0);
+    }
+
+    function setSyncStatus(status) {
+      const labels = { saving: "Sauvegarde en cours...", error: "Sauvegarde locale indisponible", saved: "Sauvegarde locale effectuée" };
+      $("sync-dot").className = "sync-dot" + (status === "saved" ? "" : " " + status);
+      $("sync-text").textContent = labels[status];
+    }
+
+    // ---------- Moteur local autonome ----------
+    // Aucun appel réseau ni service externe n'est requis. Les données restent dans localStorage.
+    async function callNetlify(url, bodyObj) {
+      const body = { ...bodyObj, playerId: state.playerId };
+      body.mode ||= state.mode;
+
+      if (url === NETLIFY_API.careers) {
+        const action = body.action;
+        if (action === "list") {
+          const items = (readLocalStore()[body.mode] || []).filter(isMine);
+          return { items };
+        }
+        if (action === "get") {
+          const career = (readLocalStore()[body.mode] || []).find(c => c.id === body.id && isMine(c));
+          if (!career) {
+            const error = new Error("Cette carrière n'existe plus.");
+            error.status = 404;
+            throw error;
+          }
+          if (career.version === body.version) return { unchanged: true };
+          return { career };
+        }
+        if (action === "save") {
+          const career = upgradeCareer(structuredClone(body.career));
+          career.memberIds = career.memberIds?.length ? career.memberIds : [state.playerId];
+          career.ownerId ||= state.playerId;
+          career.savedAtIso = new Date().toISOString();
+          career.version = Number.isInteger(career.version) ? career.version + 1 : 1;
+          if (body.mode === "coop" && !career.code) {
+            const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+            const bytes = crypto.getRandomValues(new Uint8Array(4));
+            career.code = "GS-" + Array.from(bytes, b => alphabet[b % alphabet.length]).join("");
+          }
+          cacheCareer(body.mode, career, false);
+          return { career };
+        }
+        if (action === "join") {
+          const code = String(body.code || "").trim().toUpperCase();
+          const career = (readLocalStore().coop || []).find(c => c.code === code);
+          if (!career) {
+            const error = new Error("Aucun salon local ne correspond à ce code.");
+            error.status = 404;
+            throw error;
+          }
+          if (!career.memberIds.includes(state.playerId)) {
+            if (career.memberIds.length >= 2) {
+              const error = new Error("Ce salon est déjà complet.");
+              error.status = 403;
+              throw error;
+            }
+            career.memberIds.push(state.playerId);
+            career.version = (career.version || 0) + 1;
+            cacheCareer("coop", career, false);
+          }
+          return { career };
+        }
+        if (action === "delete") {
+          uncacheCareer(body.mode, body.id);
+          return { deleted: true };
+        }
+        throw new Error("Action locale inconnue.");
+      }
+
+      if (url === NETLIFY_API.generateInterview) {
+        const context = body.careerContext || {};
+        const count = Math.max(1, Math.min(6, Number(body.numQuestions) || 3));
+        const driver = context.interviewedDriver || "notre pilote";
+        const last = context.lastGrandPrix?.name;
+        const next = context.nextGrandPrix;
+        const questions = [
+          {
+            speaker: "Julie Martin — Motorline",
+            question: last
+              ? `Après ${last}, quelle priorité donnez-vous à la prochaine étape pour ${driver} ?`
+              : `Avec ${next ? next : "le prochain Grand Prix"} à venir, quel objectif fixez-vous pour ${driver} ?`,
+            choices: [
+              { label: "Nous allons rester concentrés sur le travail d'équipe.", effects: { reputation: 3, fans: 1, teammateRel: 4, managementRel: 3, pressure: -2 } },
+              { label: "Je veux attaquer et prendre des risques calculés.", effects: { reputation: 4, fans: 4, teammateRel: -2, managementRel: 1, pressure: 5 } },
+              { label: "Mon objectif est d'abord de revenir progressivement.", effects: { reputation: 1, fans: -1, teammateRel: 2, managementRel: 2, pressure: -4 } }
+            ]
+          }
+        ];
+        for (let i = 1; i < count; i++) {
+          questions.push({
+            speaker: i % 2 ? "Marc Renault — Paddock TV" : "Nora Bell — Grid Radio",
+            question: i % 2
+              ? `Comment gérez-vous la rivalité interne à ${context.season || "votre équipe"} ?`
+              : "Une performance solide compte-t-elle autant qu'une victoire spectaculaire ?",
+            choices: [
+              { label: "La régularité donne à l'équipe les meilleurs résultats.", effects: { reputation: 2, fans: 1, teammateRel: 3, managementRel: 4, pressure: -2 } },
+              { label: "Je vise les victoires, même si la pression augmente.", effects: { reputation: 4, fans: 5, teammateRel: -1, managementRel: 2, pressure: 6 } },
+              { label: "J'écoute la direction avant de prendre mes risques.", effects: { reputation: 1, fans: -1, teammateRel: 2, managementRel: 5, pressure: -3 } }
+            ]
+          });
+        }
+        return { title: body.type || "Conférence de presse", questions };
+      }
+
+      if (url === NETLIFY_API.generateMedia) {
+        const context = body.careerContext || {};
+        const topic = body.topic || "Présentation de la saison";
+        const leading = context.standings?.drivers?.[0];
+        return {
+          headline: leading ? `${leading.name} prend la lumière` : "Une nouvelle saison commence",
+          body: `${topic}. ${leading ? `${leading.name} est en tête avec ${leading.points} points. ` : ""}Dans ce championnat fictif, chaque pilote poursuit ses objectifs course après course. Les décisions prises au paddock peuvent changer les relations, la pression et la dynamique de l'écurie.`
+        };
+      }
+
+      if (url === NETLIFY_API.analyzeScreenshot) {
+        return {
+          results: [],
+          incidents: [],
+          note: "La lecture automatique de captures n'est pas disponible hors ligne. Saisissez les résultats manuellement."
+        };
+      }
+
+      throw new Error("Fonction locale indisponible.");
+    }
+
+    // ---------- Cache local ----------
+    // `_dirty` marque une carrière modifiée hors ligne, à renvoyer au serveur.
+    function readLocalStore() {
+      try { return JSON.parse(localStorage.getItem("gs_store_v1")) || {}; }
+      catch { return {}; }
+    }
+    function writeLocalStore(store) {
+      try { localStorage.setItem("gs_store_v1", JSON.stringify(store)); }
+      catch (e) { console.warn("Cache local indisponible", e); }
+    }
+    const isMine = (c) => (c.memberIds || []).includes(state.playerId);
+    const cachedCareer = (mode, id) => (readLocalStore()[mode] || []).find(c => c.id === id && isMine(c));
+    function cacheCareer(mode, career, dirty) {
+      const store = readLocalStore();
+      const list = (store[mode] || []).filter(c => c.id !== career.id);
+      const { _dirty, ...clean } = career;
+      list.unshift(dirty ? { ...clean, _dirty: true } : clean);
+      store[mode] = list;
+      writeLocalStore(store);
+    }
+    function uncacheCareer(mode, id) {
+      const store = readLocalStore();
+      store[mode] = (store[mode] || []).filter(c => c.id !== id);
+      writeLocalStore(store);
+    }
+
+    async function pushOfflineChanges(mode) {
+      for (const career of (readLocalStore()[mode] || []).filter(c => c._dirty && isMine(c))) {
+        try {
+          const res = await callNetlify(NETLIFY_API.careers, { action: "save", mode, career });
+          cacheCareer(mode, res.career, false);
+        } catch (e) {
+          // Une version plus récente existe en ligne : elle est conservée.
+          if (e.status === 409 && e.data?.career) cacheCareer(mode, e.data.career, false);
+          else if (e.status === 404) uncacheCareer(mode, career.id);
+        }
+      }
+    }
+
+    async function listCareers(mode) {
+      try {
+        await pushOfflineChanges(mode);
+        const { items } = await callNetlify(NETLIFY_API.careers, { action: "list", mode });
+        const store = readLocalStore();
+        const waiting = (store[mode] || []).filter(c => c._dirty || !isMine(c));
+        store[mode] = [...waiting, ...items.filter(i => !waiting.some(w => w.id === i.id))];
+        writeLocalStore(store);
+        setSyncStatus(store[mode].some(c => c._dirty && isMine(c)) ? "error" : "saved");
+      } catch (e) {
+        console.error(e);
+        setSyncStatus("error");
+      }
+      return (readLocalStore()[mode] || []).filter(isMine);
+    }
+
+    async function removeCareer(mode, career) {
+      if (career.version) {
+        try { await callNetlify(NETLIFY_API.careers, { action: "delete", id: career.id }); }
+        catch (e) { if (e.status !== 404) return alert("Suppression impossible : " + e.message); }
+      }
+      uncacheCareer(mode, career.id);
+    }
+
+    // ---------- Grille et calendrier ----------
+    const emptyGp = (name) => ({ name, status: "upcoming", results: [], sessions: {}, incidents: [] });
+    const gpHasData = (gp) => gp.status === "done" || Boolean(gp.results?.length || gp.incidents?.length)
+      || Object.values(gp.sessions || {}).some(rows => rows?.length);
+    const seasonStarted = (c) => c.calendar.some(gpHasData);
+
+    /** Pilotes gérés par le jeu : deux par écurie, moins les places prises par les joueurs. */
+    function defaultGrid(drivers, calendar) {
+      const seen = new Set(calendar.flatMap(gp => [...(gp.results || []), ...Object.values(gp.sessions || {}).flat()])
+        .map(r => String(r?.driver || "").trim().toLowerCase()));
+      const all = Object.entries(GRID_2025).map(([name, team], i) => ({ id: `g${i}`, name, team, photo: null }));
+      return OFFICIAL_TEAMS.flatMap(team => {
+        const seats = Math.max(0, 2 - drivers.filter(d => sameName(d.team, team)).length);
+        const free = all.filter(g => g.team === team && !drivers.some(d => sameName(fullName(d), g.name)));
+        // Les pilotes déjà présents dans les résultats gardent leur place en priorité.
+        const known = (g) => seen.has(g.name.toLowerCase()) ? 0 : 1;
+        return free.sort((a, b) => known(a) - known(b)).slice(0, seats);
+      });
+    }
+
+    /**
+     * Met à niveau une carrière reçue du serveur ou du cache : calendrier 2025 et grille complète.
+     * Le résultat ne dépend que de la carrière, donc deux téléphones obtiennent la même chose.
+     */
+    function upgradeCareer(c) {
+      if (!c) return c;
+      if (c.calendar.every((gp, i) => gp.name === OLD_CIRCUITS[i])) {
+        const kept = c.calendar.filter(gpHasData);
+        const added = F1_CIRCUITS.filter(name => !kept.some(gp => gp.name === name)).slice(0, c.calendar.length - kept.length);
+        c.calendar = [...kept, ...added.map(emptyGp)]
+          .sort((a, b) => F1_CIRCUITS.indexOf(a.name) - F1_CIRCUITS.indexOf(b.name))
+          .map((gp, i) => ({ ...gp, round: i + 1 }));
+      }
+      c.grid ||= defaultGrid(c.drivers, c.calendar);
+      return c;
+    }
+
+    /** Installe le pilote d'un joueur à la place d'un pilote de la grille. */
+    function takeSeat(c, driver, replacedId) {
+      const twin = c.grid.find(g => sameName(g.name, fullName(driver)));
+      // Un joueur qui incarne un pilote réel dans sa propre écurie ne prend la place que de lui-même.
+      const out = twin && sameName(twin.team, driver.team) ? twin.id : replacedId;
+      c.grid = c.grid.filter(g => g !== twin && g.id !== out);
+      c.drivers.push(driver);
+    }
+
+    // ---------- Carrière ouverte : modification et sauvegarde ----------
+    // Chaque modification est une fonction appliquée à la carrière. Si l'autre téléphone a
+    // enregistré entre-temps (409), elle est réappliquée sur la version du serveur : rien n'est perdu.
+    // Une modification doit donc pouvoir être rejouée sans effet en double.
+    function newSession(mode, id, career) {
+      return { mode, id, career: upgradeCareer(career), pending: [], dirty: Boolean(career?._dirty), flushing: null };
+    }
+
+    function commit(session, change) {
+      const draft = structuredClone(session.career);
+      change(draft);
+      session.career = draft;
+      session.pending.push(change);
+      session.dirty = true;
+      cacheCareer(session.mode, draft, true);
+      return flush(session);
+    }
+
+    function flush(session) {
+      session.flushing ||= runFlush(session).finally(() => { session.flushing = null; });
+      return session.flushing;
+    }
+
+    async function runFlush(session) {
+      const report = (status) => { if (state.session === session) setSyncStatus(status); };
+      let conflicts = 0;
+      while (session.dirty) {
+        report("saving");
+        const sentCount = session.pending.length;
+        try {
+          const res = await callNetlify(NETLIFY_API.careers, { action: "save", mode: session.mode, career: session.career });
+          session.pending.splice(0, sentCount);
+          rebase(session, res.career);
+        } catch (e) {
+          if (e.status === 409 && e.data?.career && conflicts++ < 5) {
+            rebase(session, e.data.career);
+            continue;
+          }
+          if (e.status === 404 && session.career.version) { careerGone(session); return false; }
+          console.error(e);
+          report("error");
+          return false;
+        }
+      }
+      report("saved");
+      return true;
+    }
+
+    function rebase(session, serverCareer) {
+      // Copie après chaque étape : une modification ne doit pas altérer les objets d'une autre.
+      const next = session.pending.reduce((career, change) => {
+        change(career);
+        return structuredClone(career);
+      }, upgradeCareer(structuredClone(serverCareer)));
+      session.career = next;
+      session.dirty = session.pending.length > 0;
+      cacheCareer(session.mode, next, session.dirty);
+    }
+
+    function careerGone(session) {
+      uncacheCareer(session.mode, session.id);
+      if (state.session !== session) return;
+      closeCareer();
+      showScreen("screen-home");
+      alert("Cette carrière a été supprimée.");
+    }
+
+    // ---------- Démarrage ----------
+    setTimeout(() => $("splash-screen").classList.add("hidden"), 2000);
+
+    $("setup-official-team").innerHTML = OFFICIAL_TEAMS.map(t => `<option>${esc(t)}</option>`).join("");
+    $("setup-team-type").onchange = updateTeamFields;
+    $("setup-official-team").onchange = updateTeamFields;
+    function updateTeamFields() {
+      const isCustom = $("setup-team-type").value === "custom";
+      $("official-team-fields").style.display = isCustom ? "none" : "block";
+      $("custom-team-fields").style.display = isCustom ? "block" : "none";
+      const grid = state.setupMode === "join" ? state.session?.career?.grid || [] : defaultGrid([], []);
+      const mates = isCustom ? [] : grid.filter(g => sameName(g.team, $("setup-official-team").value));
+      $("replaced-fields").style.display = mates.length ? "block" : "none";
+      $("setup-replaced").innerHTML = mates.map((g, i) => `<option value="${esc(g.id)}" ${i === mates.length - 1 ? "selected" : ""}>${esc(g.name)}</option>`).join("") +
+        `<option value="">Personne, un pilote de plus</option>`;
+    }
+
+    showScreen(state.playerId ? "screen-home" : "screen-auth");
+
+    $("auth-form").onsubmit = (event) => {
+      event.preventDefault();
+      const value = $("auth-email").value.trim().toLowerCase();
+      $("auth-error").textContent = value ? "" : "Veuillez saisir un pseudo ou email.";
+      if (!value) return;
+      state.playerId = value;
+      localStorage.setItem("gs_player_id", value);
+      showScreen("screen-home");
+    };
+    $("btn-logout").onclick = () => {
+      localStorage.removeItem("gs_player_id");
+      state.playerId = null;
+      $("auth-email").value = "";
+      showScreen("screen-auth");
+    };
+
+    $("header-home-btn").onclick = () => { closeCareer(); showScreen("screen-home"); };
+    document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => showScreen(b.dataset.nav));
+
+    // ---------- Solo (3 emplacements max) ----------
+    $("btn-go-solo").onclick = openSoloMenu;
+    async function openSoloMenu() {
+      state.mode = "solo";
+      $("solo-slots-list").innerHTML = `<p class="muted">Chargement...</p>`;
+      showScreen("screen-solo-menu");
+      await renderSoloSlots();
+    }
+
+    async function renderSoloSlots() {
+      const mine = await listCareers("solo");
+      const container = $("solo-slots-list");
+      container.innerHTML = mine.length ? "" : `<div class="card"><p class="muted">Aucune carrière Solo enregistrée.</p></div>`;
+      mine.forEach(c => {
+        const d = c.drivers?.[0] || {};
+        const lastGP = c.calendar?.filter(g => g.status === "done").pop()?.name || "Aucun";
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <div class="card-title"><span>${esc(fullName(d))}</span><span style="color:var(--text-red);">#${esc(d.number)}</span></div>
+          <p class="muted">${esc(d.team)} • ${esc(c.seasonName)} • Dernier GP : ${esc(lastGP)}</p>
+          <p class="muted" style="margin-top:4px;">${c._dirty ? "En attente de synchronisation" : `Sauvegarde : ${new Date(c.savedAtIso).toLocaleString("fr-FR")}`}</p>
+          <div class="row">
+            <button class="btn btn-primary btn-sm" data-act="open">Reprendre</button>
+            <button class="btn btn-danger btn-sm" data-act="delete">Supprimer</button>
+          </div>`;
+        div.querySelector('[data-act="open"]').onclick = () => openCareer("solo", c.id);
+        div.querySelector('[data-act="delete"]').onclick = async () => {
+          if (confirm("Supprimer définitivement cette carrière Solo ?")) { await removeCareer("solo", c); renderSoloSlots(); }
+        };
+        container.appendChild(div);
+      });
+      $("btn-solo-create").onclick = () => {
+        if (mine.length >= 3) return alert("Maximum 3 emplacements Solo atteints.");
+        openSetup("create");
+      };
+    }
+
+    // ---------- Coop (5 emplacements max) ----------
+    $("btn-go-coop").onclick = openCoopMenu;
+    async function openCoopMenu() {
+      state.mode = "coop";
+      $("coop-slots-list").innerHTML = `<p class="muted">Chargement...</p>`;
+      showScreen("screen-coop-menu");
+      await renderCoopSlots();
+    }
+
+    async function renderCoopSlots() {
+      const mine = await listCareers("coop");
+      const container = $("coop-slots-list");
+      container.innerHTML = mine.length ? "" : `<div class="card"><p class="muted">Aucun salon Coop. Créez-en un ou rejoignez celui de votre coéquipier.</p></div>`;
+      mine.forEach(r => {
+        const isOwner = r.ownerId === state.playerId;
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <div class="card-title"><span>${esc(r.seasonName)}</span><span>${esc(r.code)}</span></div>
+          <p class="muted">${r.memberIds.length}/2 pilotes • ${isOwner ? "Propriétaire" : "Membre"}</p>
+          <div class="row">
+            <button class="btn btn-primary btn-sm" data-act="open">${isOwner ? "Relancer" : "Rejoindre"}</button>
+            ${isOwner ? `<button class="btn btn-danger btn-sm" data-act="delete">Supprimer</button>` : ""}
+          </div>`;
+        div.querySelector('[data-act="open"]').onclick = () => enterCoopLobby(r);
+        if (isOwner) div.querySelector('[data-act="delete"]').onclick = async () => {
+          if (confirm("Supprimer ce salon Coop pour les deux pilotes ?")) { await removeCareer("coop", r); renderCoopSlots(); }
+        };
+        container.appendChild(div);
+      });
+      $("btn-coop-create").onclick = () => {
+        if (mine.filter(r => r.ownerId === state.playerId).length >= 5) return alert("Maximum 5 salons Coop atteints.");
+        openSetup("create");
+      };
+    }
+
+    $("btn-coop-join-open").onclick = () => {
+      const box = $("coop-join-box");
+      const opening = box.style.display === "none";
+      box.style.display = opening ? "block" : "none";
+      if (opening) $("coop-join-code").focus();
+    };
+    $("coop-join-box").onsubmit = async (event) => {
+      event.preventDefault();
+      const code = $("coop-join-code").value.trim().toUpperCase();
+      if (!code) return;
+      $("btn-coop-join-submit").disabled = true;
+      try {
+        const { career } = await callNetlify(NETLIFY_API.careers, { action: "join", code });
+        cacheCareer("coop", career, false);
+        $("coop-join-code").value = "";
+        $("coop-join-box").style.display = "none";
+        enterCoopLobby(career);
+      } catch (e) {
+        alert("Impossible de rejoindre le salon : " + e.message);
+      } finally {
+        $("btn-coop-join-submit").disabled = false;
+      }
+    };
+
+    // ---------- Création de carrière / du deuxième pilote ----------
+    function openSetup(setupMode) {
+      const joining = setupMode === "join";
+      state.setupMode = setupMode;
+      ["setup-firstname", "setup-lastname", "setup-nationality", "setup-dob", "setup-avatar", "setup-custom-team-name", "setup-team-logo"]
+        .forEach(id => { $(id).value = ""; });
+      $("setup-number").value = 10;
+      $("setup-team-type").value = "official";
+      updateTeamFields();
+      $("championship-config-card").style.display = joining ? "none" : "block";
+      $("setup-title").textContent = joining ? "Créez votre pilote" : "Configuration de la carrière";
+      $("btn-setup-submit").textContent = joining ? "Rejoindre la grille" : "Valider et lancer la carrière";
+      showScreen("screen-setup");
+    }
+
+    $("btn-setup-cancel").onclick = () => {
+      closeCareer();
+      if (state.mode === "coop") openCoopMenu(); else openSoloMenu();
+    };
+
+    async function readDriverForm() {
+      const isCustom = $("setup-team-type").value === "custom";
+      const driver = {
+        playerId: state.playerId,
+        firstName: $("setup-firstname").value.trim(),
+        lastName: $("setup-lastname").value.trim(),
+        nationality: $("setup-nationality").value.trim(),
+        number: Math.min(99, Math.max(1, Math.round(Number($("setup-number").value)) || 1)),
+        dob: $("setup-dob").value || null,
+        team: isCustom ? $("setup-custom-team-name").value.trim() : $("setup-official-team").value,
+        reputation: 50, fans: 50, teammateRel: 50, managementRel: 50, pressure: 20
+      };
+      if (!driver.firstName || !driver.lastName) throw new Error("Prénom et nom requis.");
+      if (!driver.team) throw new Error("Nom de l'écurie requis.");
+      const avatar = $("setup-avatar").files[0], logo = $("setup-team-logo").files[0];
+      driver.avatarBase64 = avatar ? await imageToDataUrl(avatar, 256) : null;
+      if (isCustom) {
+        driver.teamLogoBase64 = logo ? await imageToDataUrl(logo, 160, "image/png") : null;
+        driver.teamColor1 = $("setup-team-color1").value;
+        driver.teamColor2 = $("setup-team-color2").value;
+      }
+      return driver;
+    }
+
+    function parsePoints(text) {
+      const points = text.split(",").map(n => n.trim() === "" ? NaN : Number(n));
+      if (points.some(n => !Number.isFinite(n) || n < 0)) {
+        throw new Error("Barème de points invalide. Exemple : 25,18,15,12,10,8,6,4,2,1");
+      }
+      return points;
+    }
+
+    $("btn-setup-submit").onclick = async () => {
+      const button = $("btn-setup-submit");
+      button.disabled = true;
+      try {
+        const driver = await readDriverForm();
+        const replacedId = $("setup-team-type").value === "custom" ? "" : $("setup-replaced").value;
+        if (state.setupMode === "join") await addMyDriver(driver, replacedId);
+        else await createCareer(driver, replacedId);
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        button.disabled = false;
+      }
+    };
+
+    async function addMyDriver(driver, replacedId) {
+      const session = state.session;
+      if (!session) return;
+      const saving = commit(session, c => {
+        if (!c.drivers.some(d => d.playerId === driver.playerId)) takeSeat(c, driver, replacedId);
+      });
+      setTab("dashboard");
+      showScreen("screen-career");
+      refreshView(session);
+      await saving;
+    }
+
+    async function createCareer(driver, replacedId) {
+      const mode = state.mode;
+      const count = Math.min(24, Math.max(1, Math.round(Number($("setup-race-count").value)) || 24));
+      const career = {
+        id: newId(),
+        ownerId: state.playerId,
+        memberIds: [state.playerId],
+        seasonName: $("setup-season-name").value.trim() || "Saison 1",
+        sprintEnabled: $("setup-sprint").value === "true",
+        pointsSystem: parsePoints($("setup-points").value),
+        drivers: [],
+        grid: defaultGrid([], []),
+        calendar: F1_CIRCUITS.slice(0, count).map((name, i) => ({ ...emptyGp(name), round: i + 1 })),
+        interviews: [], media: [],
+        settings: { numQuestions: 3, dramaLevel: "medium" },
+        savedAtIso: new Date().toISOString()
+      };
+      takeSeat(career, driver, replacedId);
+      setSyncStatus("saving");
+      try {
+        const res = await callNetlify(NETLIFY_API.careers, { action: "save", mode, career });
+        cacheCareer(mode, res.career, false);
+        setSyncStatus("saved");
+        if (mode === "coop") return enterCoopLobby(res.career);
+      } catch (e) {
+        setSyncStatus("error");
+        // Une carrière Solo peut démarrer hors ligne ; un salon a besoin du serveur pour son code.
+        if (mode === "coop" || (e.status && e.status < 500)) throw e;
+        cacheCareer(mode, career, true);
+      }
+      openCareer(mode, career.id);
+    }
+
+    // ---------- Lobby ----------
+    function enterCoopLobby(room) {
+      closeCareer();
+      state.mode = "coop";
+      renderLobby(room);
+      showScreen("screen-coop-lobby");
+      let version = room.version;
+      const tick = async () => {
+        if (document.hidden) return;
+        try {
+          const res = await callNetlify(NETLIFY_API.careers, { action: "get", id: room.id, version });
+          if (!res.career || !$("screen-coop-lobby").classList.contains("active")) return;
+          version = res.career.version;
+          cacheCareer("coop", res.career, false);
+          renderLobby(res.career);
+          setSyncStatus("saved");
+        } catch (e) {
+          setSyncStatus("error");
+          if (e.status === 404 && $("screen-coop-lobby").classList.contains("active")) {
+            uncacheCareer("coop", room.id);
+            closeCareer();
+            alert("Ce salon a été supprimé.");
+            openCoopMenu();
+          }
+        }
+      };
+      tick();
+      state.pollTimer = setInterval(tick, 3000);
+      $("btn-lobby-enter").onclick = () => openCareer("coop", room.id);
+    }
+
+    function renderLobby(room) {
+      const count = room.memberIds.length;
+      const ready = count >= 2;
+      $("lobby-code").textContent = room.code;
+      $("lobby-members").textContent = `${count} / 2 pilotes inscrits`;
+      $("lobby-status").textContent = ready ? "GRILLE PRÊTE" : "EN ATTENTE DU DEUXIÈME PILOTE";
+      $("lobby-status").className = ready ? "grid-ready" : "waiting-text";
+      $("btn-lobby-enter").style.display = ready ? "inline-flex" : "none";
+    }
+    $("btn-lobby-back").onclick = () => { closeCareer(); openCoopMenu(); };
+
+    // ---------- Ouverture et synchronisation ----------
+    async function openCareer(mode, id) {
+      closeCareer();
+      const session = newSession(mode, id, cachedCareer(mode, id));
+      state.mode = mode;
+      state.session = session;
+      state.gp = null; state.gridDraft = null; state.interviewId = null; state.busy = null; state.notice = null;
+      setTab("dashboard");
+      $("career-tab-content").innerHTML = `<p class="muted">Chargement de la carrière...</p>`;
+      showScreen("screen-career");
+
+      await syncSession(session);
+      if (state.session !== session) return;
+      if (!session.career) {
+        $("career-tab-content").innerHTML = `<div class="card"><p class="error-text">Carrière inaccessible hors ligne. Nouvel essai automatique...</p></div>`;
+      } else {
+        startCareer(session);
+      }
+      state.pollTimer = setInterval(() => {
+        if (!document.hidden) syncSession(session);
+      }, mode === "coop" ? 4000 : 20000);
+      state.autosaveTimer = setInterval(() => { if (session.dirty) flush(session); }, 60000);
+    }
+
+    function startCareer(session) {
+      const needsDriver = session.mode === "coop" && !session.career.drivers.some(d => d.playerId === state.playerId);
+      if (needsDriver) openSetup("join");
+      else renderTab();
+    }
+
+    async function syncSession(session) {
+      if (session.dirty || session.flushing) return flush(session);
+      const firstLoad = !session.career;
+      try {
+        const res = await callNetlify(NETLIFY_API.careers, { action: "get", id: session.id, version: session.career?.version });
+        if (state.session !== session) return;
+        setSyncStatus("saved");
+        // Une modification faite pendant l'appel est prioritaire sur cette réponse.
+        if (res.unchanged || session.dirty || (session.career?.version || 0) >= res.career.version) return;
+        session.career = upgradeCareer(res.career);
+        cacheCareer(session.mode, session.career, false);
+        if (firstLoad && state.pollTimer) startCareer(session);
+        else if (state.pollTimer) refreshView(session);
+      } catch (e) {
+        if (state.session !== session) return;
+        if (e.status === 404) careerGone(session);
+        else setSyncStatus("error");
+      }
+    }
+
+    /** Redessine l'onglet affiché, sauf ceux où une saisie peut être en cours. */
+    function refreshView(session) {
+      if (state.session !== session || !$("screen-career").classList.contains("active")) return;
+      if (["gp", "settings", "grid"].includes(state.currentTab)) return;
+      renderTab();
+    }
+
+    function closeCareer() {
+      clearInterval(state.pollTimer);
+      clearInterval(state.autosaveTimer);
+      state.pollTimer = state.autosaveTimer = null;
+      state.session = null;
+    }
+
+    // ---------- Calculs ----------
+    const nextGpIndex = (c) => c.calendar.findIndex(gp => gp.status !== "done");
+    const lastDoneGp = (c) => c.calendar.filter(gp => gp.status === "done").pop();
+    const myDriver = (c) => c.drivers.find(d => d.playerId === state.playerId) || c.drivers[0];
+
+    function computeStandings(career) {
+      const drivers = new Map(), teams = new Map();
+      const entry = (map, name, extra) => {
+        const key = String(name).trim().toLowerCase();
+        if (!map.has(key)) map.set(key, { name: String(name).trim(), points: 0, wins: 0, podiums: 0, bestFinish: null, ...extra });
+        return map.get(key);
+      };
+      career.drivers.forEach(d => { entry(drivers, fullName(d), { team: d.team }); entry(teams, d.team); });
+      (career.grid || []).forEach(g => { entry(drivers, g.name, { team: g.team }); entry(teams, g.team); });
+
+      const score = (results, points, isRace) => (results || []).forEach(r => {
+        if (!r.driver) return;
+        // Pour nos pilotes, l'écurie de la carrière fait foi (une capture peut l'abréger).
+        const own = career.drivers.find(d => sameName(fullName(d), r.driver));
+        const team = own?.team || r.team || drivers.get(r.driver.trim().toLowerCase())?.team || "Indépendant";
+        const rows = [entry(drivers, r.driver, { team }), entry(teams, team)];
+        if ((r.status || "finished") !== "finished" || !(r.position >= 1)) return;
+        rows.forEach(row => {
+          row.points += points[r.position - 1] || 0;
+          if (isRace) row.bestFinish = Math.min(row.bestFinish ?? r.position, r.position);
+          if (isRace && r.position === 1) row.wins++;
+          if (isRace && r.position <= 3) row.podiums++;
+        });
+      });
+      career.calendar.forEach(gp => {
+        score(gp.results, career.pointsSystem?.length ? career.pointsSystem : DEFAULT_POINTS, true);
+        if (career.sprintEnabled) score(gp.sessions?.SPRINT, SPRINT_POINTS, false);
+      });
+
+      const sorted = (map) => [...map.values()].sort((a, b) => b.points - a.points || b.wins - a.wins || b.podiums - a.podiums
+        || (a.bestFinish ?? 99) - (b.bestFinish ?? 99));
+      return { drivers: sorted(drivers), constructors: sorted(teams) };
+    }
+
+    /** Résumé envoyé à l'IA, sans les images. */
+    function careerContext(c) {
+      const last = lastDoneGp(c), standings = computeStandings(c), next = c.calendar[nextGpIndex(c)];
+      return {
+        season: c.seasonName,
+        interviewedDriver: fullName(myDriver(c)),
+        drivers: c.drivers.map(({ avatarBase64, teamLogoBase64, playerId, dob, ...d }) => d),
+        standings: { drivers: standings.drivers.slice(0, 22), constructors: standings.constructors.slice(0, 12) },
+        lastGrandPrix: last ? { name: last.name, results: last.results, grid: last.sessions?.GRID, sprint: last.sessions?.SPRINT, incidents: last.incidents } : null,
+        nextGrandPrix: next ? next.name : null,
+        racesDone: c.calendar.filter(gp => gp.status === "done").length,
+        racesTotal: c.calendar.length,
+        recentAnswers: (c.interviews || []).slice(0, 3).flatMap(it => it.questions
+          .filter(q => q.answer != null)
+          .map(q => ({ driver: it.driverName, question: q.question, answer: q.choices[q.answer]?.label }))),
+        recentHeadlines: (c.media || []).slice(0, 5).map(m => m.headline)
+      };
+    }
+
+    // ---------- Navigation ----------
+    function setTab(tab) {
+      state.currentTab = tab;
+      document.querySelectorAll(".nav-item").forEach(b => {
+        const active = b.dataset.tab === ({ interview: "history", grid: "standings" }[tab] || tab);
+        b.classList.toggle("active", active);
+        if (active) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+      });
+    }
+    function goTab(tab) {
+      state.notice = null;
+      setTab(tab);
+      renderTab();
+      window.scrollTo(0, 0);
+    }
+    document.querySelectorAll(".nav-item").forEach(btn => {
+      btn.onclick = () => {
+        if (btn.dataset.tab === "gp") state.gp = null;
+        goTab(btn.dataset.tab);
+      };
+    });
+
+    function renderTab() {
+      const c = state.session?.career;
+      if (!c) return;
+      TABS[state.currentTab]($("career-tab-content"), c);
+    }
+
+    const statusLine = () =>
+      (state.busy ? `<p class="busy-text" role="status">${esc(state.busy)}</p>` : "") +
+      (state.notice ? `<p class="error-text" role="alert">${esc(state.notice)}</p>` : "");
+
+    /** L'IA travaille sur une carrière connue du serveur : envoie d'abord celle créée hors ligne. */
+    async function ensureSynced(session) {
+      if (session.dirty && !(await flush(session))) {
+        throw new Error("Impossible d'enregistrer la carrière sur cet appareil.");
+      }
+    }
+
+    /** Lance une génération IA en gardant l'écran à jour, y compris en cas d'erreur. */
+    async function withAi(message, task) {
+      const session = state.session;
+      if (state.busy) return;
+      state.busy = message; state.notice = null;
+      renderTab();
+      try {
+        await ensureSynced(session);
+        await task(session);
+      } catch (e) {
+        if (state.session === session) state.notice = e.message;
+      } finally {
+        if (state.session === session) {
+          state.busy = null;
+          refreshView(session);
+        }
+      }
+    }
+
+    // ---------- Rendu partagé ----------
+    const gauges = (d) => Object.entries(GAUGES).map(([key, label]) => {
+      const value = Math.max(0, Math.min(100, Number(d[key]) || 0));
+      return `<div class="gauge"><span>${label}</span><div class="gauge-track"><div class="gauge-fill ${key === "pressure" ? "pressure" : ""}" style="width:${value}%"></div></div><strong>${value}</strong></div>`;
+    }).join("");
+
+    const driverHead = (d) => `
+      <div class="driver-head">
+        ${isImage(d.avatarBase64) ? `<img class="avatar" src="${esc(d.avatarBase64)}" alt="" />` : `<div class="avatar">${esc((d.firstName || "?")[0] + (d.lastName || "")[0])}</div>`}
+        <div><strong>${esc(fullName(d))}</strong> <span style="color:var(--text-red); font-weight:800;">#${esc(d.number)}</span>
+        <p class="muted">${esc([d.team, d.nationality].filter(Boolean).join(" • "))}</p></div>
+        ${isImage(d.teamLogoBase64) ? `<img class="team-logo" src="${esc(d.teamLogoBase64)}" alt="" />` : ""}
+      </div>`;
+
+    const teamColor = (c, team) => {
+      const own = c.drivers.find(d => sameName(d.team, team) && d.teamColor1);
+      return own ? color(own.teamColor1) : TEAM_COLORS[team] || "#a1a1aa";
+    };
+    const smallAvatar = (photo, name, border) => isImage(photo)
+      ? `<img class="avatar small" style="border-color:${border};" src="${esc(photo)}" alt="" />`
+      : `<span class="avatar small" style="border-color:${border};" aria-hidden="true">${esc(String(name || "?").split(/\s+/).map(w => w[0] || "").join("").slice(0, 2).toUpperCase() || "?")}</span>`;
+    /** Photo, nom et écurie. La photo n'est pas dans computeStandings, qui alimente aussi l'IA. */
+    function driverCell(c, row) {
+      const own = c.drivers.find(d => sameName(fullName(d), row.name));
+      const photo = own ? own.avatarBase64 : c.grid.find(g => sameName(g.name, row.name))?.photo;
+      return `<div class="driver-cell">${smallAvatar(photo, row.name, teamColor(c, row.team))}<div><strong>${esc(row.name)}</strong><p class="muted">${esc(row.team)}</p></div></div>`;
+    }
+
+    const standingsTable = (rows, title, label, mine, cell = (row) => esc(row.name)) => `
+      <div class="card"><div class="card-title">${title}</div><table>
+        <thead><tr><th>Pos</th><th>${label}</th><th>Pts</th><th>V</th><th>Pod</th></tr></thead>
+        <tbody>${rows.map((r, i) => `<tr class="${mine.some(m => sameName(m, r.name)) ? "mine" : ""}"><td class="pos-cell">${i + 1}</td><td>${cell(r)}</td><td><strong>${r.points}</strong></td><td>${r.wins}</td><td>${r.podiums}</td></tr>`).join("")}</tbody>
+      </table></div>`;
+
+    const positionLabel = (r) => (r.status || "finished") === "finished" ? `P${r.position}` : RESULT_STATUS[r.status] || "";
+
+    // ---------- Onglets ----------
+    const TABS = {
+      dashboard(el, c) {
+        const next = c.calendar[nextGpIndex(c)];
+        const done = c.calendar.filter(gp => gp.status === "done").length;
+        const top = computeStandings(c).drivers.slice(0, 3);
+        const article = c.media?.[0];
+        el.innerHTML = `
+          <div class="card">
+            <div class="card-title"><span>${esc(c.seasonName)}</span><span class="muted">${done}/${c.calendar.length}</span></div>
+            <p>${next ? `Prochain Grand Prix : <strong>R${next.round} - ${esc(next.name)}</strong>` : "<strong>Saison terminée</strong>"}</p>
+            ${next ? `<button class="btn btn-secondary" id="btn-enter-results" style="margin-top:12px;">Saisir les résultats</button>` : ""}
+          </div>
+          <div class="card">${driverHead(myDriver(c))}${gauges(myDriver(c))}</div>
+          <div class="card"><div class="card-title">Top 3 Pilotes</div>${done
+            ? top.map((d, i) => `<p>${i + 1}. ${esc(d.name)} — <strong>${d.points} pts</strong></p>`).join("")
+            : `<p class="muted">Aucun résultat validé.</p>`}</div>
+          <div class="card">
+            <div class="card-title">Face à la presse</div>
+            <div class="field"><label for="press-type">Format</label><select id="press-type">${INTERVIEW_TYPES.map(t => `<option>${esc(t)}</option>`).join("")}</select></div>
+            <button class="btn btn-primary" id="btn-gen-press" ${state.busy ? "disabled" : ""}>Conférence / Interview IA</button>
+            <div style="margin-top:10px;">${statusLine()}</div>
+          </div>
+          ${article ? `<button class="card" id="btn-last-article"><p class="muted">À la une • ${esc(article.outlet)}</p><strong>${esc(article.headline)}</strong></button>` : ""}`;
+        if (next) $("btn-enter-results").onclick = () => { state.gp = null; goTab("gp"); };
+        if (article) $("btn-last-article").onclick = () => goTab("media");
+        $("btn-gen-press").onclick = () => launchInterview($("press-type").value);
+      },
+
+      drivers(el, c) {
+        const table = computeStandings(c).drivers;
+        el.innerHTML = `<h2>Pilotes</h2>` + c.drivers.map(d => {
+          const rank = table.findIndex(r => sameName(r.name, fullName(d)));
+          const row = table[rank];
+          return `<div class="card" style="border-left:4px solid ${color(d.teamColor1)};">${driverHead(d)}
+            <p style="font-size:0.9rem;">P${rank + 1} au championnat • <strong>${row.points} pts</strong> • ${row.wins} V • ${row.podiums} podiums</p>${gauges(d)}</div>`;
+        }).join("");
+      },
+
+      calendar(el, c) {
+        const nextIndex = nextGpIndex(c);
+        el.innerHTML = `<h2>Calendrier</h2>` + c.calendar.map((gp, i) => {
+          const winner = gp.results?.find(r => r.position === 1);
+          const ours = c.drivers.map(d => {
+            const r = gp.results?.find(x => sameName(x.driver, fullName(d)));
+            return r ? `${esc(d.lastName)} ${esc(positionLabel(r))}` : "";
+          }).filter(Boolean).join(" • ");
+          const status = gp.status === "done" ? "TERMINÉ" : i === nextIndex ? "PROCHAIN" : "À VENIR";
+          return `<button class="card" data-gp="${i}"><div class="card-title"><span>R${gp.round} — ${esc(gp.name)}</span><span class="muted">${status}</span></div>
+            ${winner ? `<p class="muted">Vainqueur : ${esc(winner.driver)}${ours ? ` • ${ours}` : ""}</p>` : ""}</button>`;
+        }).join("");
+        el.querySelectorAll("[data-gp]").forEach(b => b.onclick = () => {
+          state.gp = newGpDraft(c, Number(b.dataset.gp), "RACE");
+          goTab("gp");
+        });
+      },
+
+      standings(el, c) {
+        const { drivers, constructors } = computeStandings(c);
+        const started = seasonStarted(c);
+        el.innerHTML = `<h2>Classements</h2>
+          <div class="card"><p class="muted" style="margin-bottom:12px;">${started
+            ? "La saison a commencé : seules les photos restent modifiables."
+            : "Avant le premier résultat, vous pouvez changer les pilotes, leurs écuries et leurs photos."}</p>
+          <button class="btn btn-secondary" id="btn-edit-grid">${state.gridDraft ? "Reprendre la modification" : started ? "Modifier les photos" : "Modifier les pilotes et photos"}</button></div>` +
+          standingsTable(drivers, "Pilotes", "Pilote", c.drivers.map(fullName), (row) => driverCell(c, row)) +
+          standingsTable(constructors, "Constructeurs", "Écurie", c.drivers.map(d => d.team));
+        $("btn-edit-grid").onclick = () => goTab("grid");
+      },
+
+      grid: renderGrid,
+
+
+      gp: renderGp,
+
+      media(el, c) {
+        el.innerHTML = `<h2>Médias</h2>
+          <div class="card"><button class="btn btn-primary" id="btn-gen-article" ${state.busy ? "disabled" : ""}>Générer un article fictif</button><div style="margin-top:10px;">${statusLine()}</div></div>` +
+          (c.media || []).map(m => `<article class="card"><p class="muted">${esc([m.outlet, m.date].filter(Boolean).join(" • "))}</p><h3 style="margin:6px 0 10px;">${esc(m.headline)}</h3><p style="font-size:0.95rem; white-space:pre-line;">${esc(m.body)}</p></article>`).join("");
+        $("btn-gen-article").onclick = () => withAi("Rédaction de l'article en cours...", async (session) => {
+          const last = lastDoneGp(session.career);
+          const article = await callNetlify(NETLIFY_API.generateMedia, {
+            careerId: session.id,
+            careerContext: careerContext(session.career),
+            topic: last ? `Grand Prix : ${last.name}` : "Présentation de la saison"
+          });
+          article.id = newId();
+          article.date = new Date().toLocaleDateString("fr-FR");
+          await commit(session, d => {
+            d.media ||= [];
+            if (!d.media.some(m => m.id === article.id)) d.media.unshift(article);
+          });
+        });
+      },
+
+      paddock(el, c) {
+        const table = computeStandings(c).drivers;
+        const last = lastDoneGp(c);
+        if (!last) {
+          el.innerHTML = `<h2>Paddock</h2><div class="card"><p class="muted">Les rivalités apparaissent ici dès votre premier résultat de course.</p></div>`;
+          return;
+        }
+        const gap = (n) => `${n} pt${n > 1 ? "s" : ""}`;
+        el.innerHTML = `<h2>Paddock</h2>` + c.drivers.map(d => {
+          const i = table.findIndex(r => sameName(r.name, fullName(d)));
+          const me = table[i], ahead = table[i - 1], behind = table[i + 1];
+          const mate = table.find(r => sameName(r.team, d.team) && !sameName(r.name, me.name));
+          return `<div class="card"><div class="card-title">Rivalités de ${esc(d.lastName)}</div>
+            ${ahead ? `<p>À chasser : <strong>${esc(ahead.name)}</strong>, ${gap(ahead.points - me.points)} devant</p>` : `<p><strong>Leader du championnat</strong></p>`}
+            ${behind ? `<p>À contenir : <strong>${esc(behind.name)}</strong>, ${gap(me.points - behind.points)} derrière</p>` : ""}
+            ${mate ? `<p>Duel interne : <strong>${esc(mate.name)}</strong>, ${gap(me.points)} contre ${gap(mate.points)}</p>` : ""}</div>`;
+        }).join("") + `<div class="card"><div class="card-title">Ça parle dans le paddock</div>${last.incidents?.length
+          ? last.incidents.map(it => `<p style="margin-bottom:8px;"><strong>${esc(it.driver)}</strong> — ${esc(it.description)}</p>`).join("")
+          : `<p class="muted">Aucun incident enregistré au GP ${esc(last.name)}.</p>`}</div>`;
+      },
+
+      history(el, c) {
+        const interviews = c.interviews || [];
+        el.innerHTML = `<h2>Historique</h2><div class="section-label">Interviews</div>` +
+          (interviews.length ? "" : `<div class="card"><p class="muted">Aucune interview pour le moment.</p></div>`) +
+          interviews.map(it => `<button class="card" data-interview="${esc(it.id)}"><div class="card-title">${esc(it.title)}</div><p class="muted">${esc([it.driverName, it.date].filter(Boolean).join(" • "))} • ${it.questions.filter(q => q.answer != null).length}/${it.questions.length} réponses</p></button>`).join("") +
+          `<div class="section-label">Courses disputées</div>` +
+          (c.calendar.filter(gp => gp.status === "done").reverse().map(gp => `<div class="card"><div class="card-title">R${gp.round} — ${esc(gp.name)}</div>${
+            [...gp.results].sort((a, b) => a.position - b.position).slice(0, 3).map(r => `<p>${r.position}. ${esc(r.driver)}</p>`).join("")
+          }</div>`).join("") || `<div class="card"><p class="muted">Aucune course validée.</p></div>`);
+        el.querySelectorAll("[data-interview]").forEach(b => b.onclick = () => {
+          state.interviewId = b.dataset.interview;
+          goTab("interview");
+        });
+      },
+
+      interview(el, c) {
+        const it = (c.interviews || []).find(x => x.id === state.interviewId);
+        if (!it) return goTab("history");
+        const canAnswer = it.playerId === state.playerId;
+        const finished = it.questions.every(q => q.answer != null);
+        el.innerHTML = `<h2>${esc(it.title)}</h2><p class="muted" style="margin-bottom:14px;">${esc([it.driverName, it.date].join(" • "))}</p>` +
+          it.questions.map((q, qi) => {
+            const answered = q.answer != null;
+            const effects = answered ? Object.entries(q.choices[q.answer]?.effects || {}).filter(([, v]) => v)
+              .map(([k, v]) => `${GAUGES[k]} ${v > 0 ? "+" : ""}${v}`).join(" • ") : "";
+            return `<div class="card"><p style="color:var(--text-red); font-size:0.85rem;">${esc(q.speaker)}</p><p style="margin-top:4px;"><strong>${esc(q.question)}</strong></p>
+              ${q.choices.map((ch, ci) => `<button class="btn btn-secondary btn-choice ${q.answer === ci ? "chosen" : ""}" data-q="${qi}" data-c="${ci}" ${answered || !canAnswer ? "disabled" : ""}>${esc(ch.label)}</button>`).join("")}
+              ${effects ? `<p class="muted" style="margin-top:10px;">${esc(effects)}</p>` : ""}</div>`;
+          }).join("") +
+          (canAnswer ? "" : `<p class="muted" style="margin-bottom:14px;">Seul ${esc(it.driverName)} peut répondre à cette interview.</p>`) +
+          `<button class="btn ${finished ? "btn-primary" : "btn-secondary"}" id="btn-interview-done">${finished ? "Terminer" : "Plus tard"}</button>`;
+        $("btn-interview-done").onclick = () => goTab(finished ? "dashboard" : "history");
+        el.querySelectorAll("[data-q]").forEach(b => b.onclick = () => answerQuestion(it.id, Number(b.dataset.q), Number(b.dataset.c)));
+      },
+
+      settings(el, c) {
+        const s = c.settings || {};
+        const options = (list, current) => list.map(([v, label]) => `<option value="${v}" ${String(current) === String(v) ? "selected" : ""}>${label}</option>`).join("");
+        el.innerHTML = `<h2>Paramètres</h2><div class="card">
+          <div class="field"><label for="set-season">Nom de la saison</label><input id="set-season" value="${esc(c.seasonName)}" maxlength="60" /></div>
+          <div class="field"><label for="set-points">Barème de points</label><input id="set-points" value="${esc((c.pointsSystem || DEFAULT_POINTS).join(","))}" /></div>
+          <div class="field"><label for="set-sprint">Courses sprint</label><select id="set-sprint">${options([["true", "Activées"], ["false", "Désactivées"]], Boolean(c.sprintEnabled))}</select></div>
+          <div class="field"><label for="set-questions">Questions par interview</label><select id="set-questions">${options([1, 2, 3, 4, 5, 6].map(n => [n, n]), s.numQuestions || 3)}</select></div>
+          <div class="field"><label for="set-drama">Ton des médias</label><select id="set-drama">${options([["low", "Posé"], ["medium", "Équilibré"], ["high", "Tendu"]], s.dramaLevel || "medium")}</select></div>
+          <button class="btn btn-primary" id="btn-save-settings">Enregistrer</button>
+          <p id="settings-status" class="muted" style="margin-top:10px;" role="status"></p></div>
+          ${c.code ? `<div class="card"><p class="muted">Code du salon</p><strong style="letter-spacing:3px;">${esc(c.code)}</strong></div>` : ""}`;
+        $("btn-save-settings").onclick = async () => {
+          let points;
+          try { points = parsePoints($("set-points").value); } catch (e) { return alert(e.message); }
+          const seasonName = $("set-season").value.trim() || c.seasonName;
+          const sprintEnabled = $("set-sprint").value === "true";
+          const settings = { numQuestions: Number($("set-questions").value), dramaLevel: $("set-drama").value };
+          const ok = await commit(state.session, d => { Object.assign(d, { seasonName, sprintEnabled, pointsSystem: points, settings }); });
+          if ($("settings-status")) $("settings-status").textContent = ok ? "Paramètres enregistrés." : "Enregistré sur ce téléphone, envoi dès le retour du réseau.";
+        };
+      }
+    };
+
+    // ---------- Interviews ----------
+    function launchInterview(type) {
+      return withAi("Préparation de la conférence en cours...", async (session) => {
+        const c = session.career;
+        const it = await callNetlify(NETLIFY_API.generateInterview, {
+          careerId: session.id,
+          careerContext: careerContext(c),
+          type,
+          numQuestions: c.settings?.numQuestions || 3,
+          dramaLevel: c.settings?.dramaLevel || "medium"
+        });
+        const interview = { ...it, id: newId(), type, playerId: state.playerId, driverName: fullName(myDriver(c)), date: new Date().toLocaleDateString("fr-FR") };
+        const saving = commit(session, d => {
+          d.interviews ||= [];
+          if (!d.interviews.some(x => x.id === interview.id)) d.interviews.unshift(interview);
+        });
+        if (state.session === session && state.currentTab === "dashboard") {
+          state.interviewId = interview.id;
+          goTab("interview");
+        }
+        await saving;
+      });
+    }
+
+    async function answerQuestion(interviewId, questionIndex, choiceIndex) {
+      const session = state.session;
+      const saving = commit(session, d => {
+        const it = d.interviews.find(x => x.id === interviewId);
+        const question = it?.questions[questionIndex];
+        if (!question || question.answer != null) return;
+        question.answer = choiceIndex;
+        const driver = d.drivers.find(x => x.playerId === it.playerId);
+        if (!driver) return;
+        Object.keys(GAUGES).forEach(key => {
+          driver[key] = Math.max(0, Math.min(100, (Number(driver[key]) || 0) + (question.choices[choiceIndex].effects?.[key] || 0)));
+        });
+      });
+      refreshView(session);
+      await saving;
+    }
+
+    // ---------- Modification de la grille ----------
+    // `base` garde l'état de départ : seules les différences sont enregistrées, pour ne pas
+    // écraser ce que l'autre téléphone a changé entre-temps.
+    function newGridDraft(c) {
+      const rows = [
+        ...c.drivers.map(d => ({ id: d.playerId, player: true, name: fullName(d), team: d.team, photo: d.avatarBase64 || null })),
+        ...c.grid.map(({ id, name, team, photo }) => ({ id, name, team, photo: photo || null }))
+      ];
+      return { rows, base: structuredClone(rows) };
+    }
+
+    function renderGrid(el, c) {
+      const draft = state.gridDraft ||= newGridDraft(c);
+      const locked = seasonStarted(c);
+      const teams = [...new Set([...OFFICIAL_TEAMS, ...draft.rows.map(r => r.team).filter(Boolean)])];
+      $("known-teams").innerHTML = teams.map(n => `<option value="${esc(n)}"></option>`).join("");
+      const avatar = (row) => smallAvatar(row.photo, row.name, teamColor(c, row.team));
+      el.innerHTML = `<h2>Pilotes du championnat</h2>
+        <p class="muted" style="margin-bottom:14px;">Touchez une photo pour la choisir dans votre téléphone.${locked ? " La saison a commencé : noms et écuries sont verrouillés." : ""}</p>
+        <div class="card">
+          <div class="card-title"><span>Grille</span><span class="muted">${draft.rows.length} pilotes</span></div>
+          ${draft.rows.map((r, i) => `<div class="grid-row">
+            <label class="photo-pick"><span data-avatar="${i}">${avatar(r)}</span><span class="label">Photo</span><input type="file" accept="image/*" data-photo="${i}" aria-label="Photo de ${esc(r.name || "ce pilote")}" /></label>
+            ${locked || r.player
+              ? `<div><strong>${esc(r.name)}</strong><p class="muted">${esc(r.team)}${r.player ? " • Joueur" : ""}</p></div>`
+              : `<div class="names"><input placeholder="Prénom et nom" aria-label="Nom du pilote" maxlength="80" data-i="${i}" data-g="name" value="${esc(r.name)}" />
+                <input list="known-teams" placeholder="Écurie" aria-label="Écurie" maxlength="60" data-i="${i}" data-g="team" value="${esc(r.team)}" /></div>
+                <button class="icon-btn" data-drop="${i}" aria-label="Retirer ${esc(r.name || "ce pilote")}">×</button>`}
+          </div>`).join("")}
+          ${locked ? "" : `<button class="btn btn-secondary" id="btn-grid-add" style="margin-top:12px;">Ajouter un pilote</button>`}
+        </div>
+        <div class="row grid-actions">
+          <button class="btn btn-secondary" id="btn-grid-cancel">Annuler</button>
+          <button class="btn btn-primary" id="btn-grid-save">Enregistrer</button>
+        </div>`;
+
+      el.querySelectorAll("[data-g]").forEach(input => {
+        input.oninput = () => { draft.rows[Number(input.dataset.i)][input.dataset.g] = input.value.trim(); };
+      });
+      el.querySelectorAll("[data-photo]").forEach(input => input.onchange = async () => {
+        const row = draft.rows[Number(input.dataset.photo)], file = input.files[0];
+        if (!file) return;
+        try { row.photo = await imageToDataUrl(file, 160); }
+        catch (e) { return alert(e.message); }
+        // Une ligne a pu être ajoutée ou retirée pendant la lecture de l'image.
+        const slot = el.querySelector(`[data-avatar="${draft.rows.indexOf(row)}"]`);
+        if (slot && state.gridDraft === draft) slot.innerHTML = avatar(row);
+      });
+      el.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => { draft.rows.splice(Number(b.dataset.drop), 1); renderTab(); });
+      if (!locked) $("btn-grid-add").onclick = () => {
+        draft.rows.push({ id: newId(), name: "", team: "", photo: null });
+        renderTab();
+        const names = el.querySelectorAll('[data-g="name"]');
+        names[names.length - 1].focus();
+      };
+      $("btn-grid-cancel").onclick = () => { state.gridDraft = null; goTab("standings"); };
+      $("btn-grid-save").onclick = () => saveGrid(draft);
+    }
+
+    async function saveGrid(draft) {
+      const session = state.session;
+      const rows = structuredClone(draft.rows);
+      if (rows.some(r => !r.name || !r.team)) return alert("Chaque pilote doit avoir un nom et une écurie.");
+      const names = rows.map(r => r.name.toLowerCase());
+      const twice = rows.find((r, i) => names.indexOf(r.name.toLowerCase()) !== i);
+      if (twice) return alert(`${twice.name} apparaît deux fois.`);
+
+      const before = new Map(draft.base.map(r => [r.id, r]));
+      const added = rows.filter(r => !before.has(r.id));
+      const removed = draft.base.filter(r => !rows.some(x => x.id === r.id)).map(r => r.id);
+      const edits = rows.filter(r => before.has(r.id)).map(r => ({
+        id: r.id, player: r.player,
+        fields: Object.fromEntries(["name", "team", "photo"].filter(k => r[k] !== before.get(r.id)[k]).map(k => [k, r[k]]))
+      })).filter(e => Object.keys(e.fields).length);
+
+      state.gridDraft = null;
+      if (!added.length && !removed.length && !edits.length) return goTab("standings");
+      const saving = commit(session, d => {
+        const locked = seasonStarted(d);
+        edits.forEach(({ id, player, fields }) => {
+          if (player) {
+            const mine = d.drivers.find(x => x.playerId === id);
+            if (mine && "photo" in fields) mine.avatarBase64 = fields.photo;
+            return;
+          }
+          const target = d.grid.find(g => g.id === id);
+          if (target) Object.assign(target, locked ? ("photo" in fields ? { photo: fields.photo } : {}) : fields);
+        });
+        if (locked) return;
+        d.grid = d.grid.filter(g => !removed.includes(g.id));
+        added.forEach(g => { if (!d.grid.some(x => x.id === g.id)) d.grid.push({ ...g }); });
+      });
+      goTab("standings");
+      await saving;
+    }
+
+    // ---------- Grand Prix : captures, vérification, enregistrement ----------
+    function savedRows(gp, cat) {
+      if (cat === "RACE") return gp.results || [];
+      if (cat === "INCIDENTS") return gp.incidents || [];
+      return gp.sessions?.[cat] || [];
+    }
+    function newGpDraft(c, index, cat) {
+      return { name: c.calendar[index].name, cat, rows: structuredClone(savedRows(c.calendar[index], cat)), note: null, message: null, error: null, busy: false };
+    }
+
+    function renderGp(el, c) {
+      if (!c.calendar.some(gp => gp.name === state.gp?.name)) {
+        const next = nextGpIndex(c);
+        state.gp = newGpDraft(c, next === -1 ? c.calendar.length - 1 : next, "RACE");
+      }
+      const g = state.gp, index = c.calendar.findIndex(x => x.name === g.name), gp = c.calendar[index];
+      const cats = Object.entries(SESSIONS).filter(([key]) => key !== "SPRINT" || c.sprintEnabled);
+      const known = { ...GRID_2025 };
+      computeStandings(c).drivers.forEach(d => { known[d.name] = d.team; });
+      $("known-drivers").innerHTML = Object.keys(known).map(n => `<option value="${esc(n)}"></option>`).join("");
+      const knownTeams = [...new Set([...OFFICIAL_TEAMS, ...c.drivers.map(d => d.team)])];
+      $("known-teams").innerHTML = knownTeams.map(n => `<option value="${esc(n)}"></option>`).join("");
+      const isIncident = g.cat === "INCIDENTS";
+      const off = g.busy ? "disabled" : "";
+
+      el.innerHTML = `
+        <h2>Grand Prix : ${esc(gp.name)}</h2>
+        <div class="card">
+          <div class="field"><label for="gp-index">Grand Prix</label><select id="gp-index" ${off}>${c.calendar.map((x, i) => `<option value="${i}" ${i === index ? "selected" : ""}>R${x.round} — ${esc(x.name)}${x.status === "done" ? " ✓" : ""}</option>`).join("")}</select></div>
+          <div class="field"><label for="gp-cat">Session</label><select id="gp-cat" ${off}>${cats.map(([k, label]) => `<option value="${k}" ${k === g.cat ? "selected" : ""}>${label}</option>`).join("")}</select></div>
+          <div class="field"><label for="gp-files">Captures d'écran (max ${MAX_CAPTURES})</label><input type="file" id="gp-files" accept="image/*" multiple ${off} /></div>
+          <button class="btn btn-primary" id="btn-analyze-gp" ${off}>Analyser avec l'IA</button>
+          ${g.busy ? `<p class="busy-text" style="margin-top:10px;" role="status">Analyse des captures en cours...</p>` : ""}
+          ${g.error ? `<p class="error-text" style="margin-top:10px;" role="alert">${esc(g.error)}</p>` : ""}
+        </div>
+        <div class="card">
+          <div class="card-title"><span>${esc(SESSIONS[g.cat])}</span><span class="muted">${g.rows.length} ligne${g.rows.length > 1 ? "s" : ""}</span></div>
+          ${g.message ? `<p style="color:var(--accent-green); font-size:0.9rem;" role="status">${esc(g.message)}</p>` : ""}
+          ${g.note ? `<p class="busy-text">À vérifier : ${esc(g.note)}</p>` : ""}
+          ${g.rows.length ? "" : `<p class="muted">Analysez des captures ou ajoutez les lignes à la main.</p>`}
+          ${g.rows.map((r, i) => isIncident ? incidentRow(r, i) : resultRow(r, i)).join("")}
+          <button class="btn btn-secondary" id="btn-add-row" style="margin-top:12px;" ${off}>Ajouter une ligne</button>
+          <button class="btn btn-primary" id="btn-confirm-gp" ${off}>Confirmer et enregistrer</button>
+        </div>`;
+
+      $("gp-index").onchange = (e) => { state.gp = newGpDraft(c, Number(e.target.value), g.cat); renderTab(); };
+      $("gp-cat").onchange = (e) => { state.gp = newGpDraft(c, index, e.target.value); renderTab(); };
+      $("btn-analyze-gp").onclick = () => analyzeCaptures(g, Array.from($("gp-files").files), { knownDrivers: Object.keys(known), knownTeams });
+      $("btn-add-row").onclick = () => {
+        g.message = null;
+        g.rows.push(isIncident ? { driver: "", description: "" } : { position: g.rows.length + 1, driver: "", team: "", time: null, status: "finished" });
+        renderTab();
+        const inputs = el.querySelectorAll('[data-k="driver"]');
+        inputs[inputs.length - 1].focus();
+      };
+      $("btn-confirm-gp").onclick = () => saveGp(g);
+      el.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { g.rows.splice(Number(b.dataset.remove), 1); renderTab(); });
+      el.querySelectorAll("[data-k]").forEach(input => {
+        const row = g.rows[Number(input.dataset.i)], key = input.dataset.k;
+        // À chaque frappe : sur iOS, toucher un bouton ne déclenche pas toujours « change ».
+        input.oninput = () => { row[key] = key === "position" ? Math.round(Number(input.value)) : input.value.trim(); };
+        if (key === "driver") input.onchange = () => {
+          if (isIncident || row.team || !known[row.driver]) return;
+          row.team = known[row.driver];
+          el.querySelector(`[data-i="${input.dataset.i}"][data-k="team"]`).value = row.team;
+        };
+      });
+    }
+
+    const resultRow = (r, i) => `<div class="result-row">
+      <input type="number" min="1" inputmode="numeric" aria-label="Position" data-i="${i}" data-k="position" value="${esc(r.position)}" />
+      <input list="known-drivers" placeholder="Pilote" aria-label="Pilote" data-i="${i}" data-k="driver" value="${esc(r.driver)}" />
+      <button class="icon-btn" data-remove="${i}" aria-label="Retirer la ligne ${i + 1}">×</button>
+      <div class="wide">
+        <input list="known-teams" placeholder="Écurie" aria-label="Écurie" data-i="${i}" data-k="team" value="${esc(r.team)}" />
+        <select aria-label="Statut" data-i="${i}" data-k="status">${Object.entries(RESULT_STATUS).map(([k, label]) => `<option value="${k}" ${k === (r.status || "finished") ? "selected" : ""}>${label}</option>`).join("")}</select>
+      </div></div>`;
+
+    const incidentRow = (r, i) => `<div class="result-row incident">
+      <input list="known-drivers" placeholder="Pilote" aria-label="Pilote" data-i="${i}" data-k="driver" value="${esc(r.driver)}" />
+      <button class="icon-btn" data-remove="${i}" aria-label="Retirer la ligne ${i + 1}">×</button>
+      <div class="wide"><input placeholder="Incident" aria-label="Incident" data-i="${i}" data-k="description" value="${esc(r.description)}" /></div></div>`;
+
+    async function analyzeCaptures(g, files, vocabulary) {
+      if (!files.length) return alert("Sélectionnez au moins une capture.");
+      if (files.length > MAX_CAPTURES) return alert(`Maximum ${MAX_CAPTURES} captures à la fois.`);
+      const session = state.session;
+      // L'utilisateur peut avoir changé d'onglet ou de Grand Prix pendant l'analyse.
+      const show = () => { if (state.session === session && state.gp === g && state.currentTab === "gp") renderTab(); };
+      Object.assign(g, { busy: true, error: null, note: null, message: null });
+      show();
+      try {
+        await ensureSynced(session);
+        const imageBase64List = [];
+        for (const file of files) imageBase64List.push(await imageToDataUrl(file, 1568));
+        const data = await callNetlify(NETLIFY_API.analyzeScreenshot, { careerId: session.id, imageBase64List, category: g.cat, ...vocabulary });
+        const rows = g.cat === "INCIDENTS" ? data.incidents : data.results;
+        g.note = data.note;
+        if (rows.length) g.rows = rows;
+        else g.error = "Aucune ligne reconnue pour cette session. Vérifiez les captures ou saisissez les résultats à la main.";
+      } catch (e) {
+        g.error = e.message;
+      } finally {
+        g.busy = false;
+        show();
+      }
+    }
+
+    async function saveGp(g) {
+      const session = state.session;
+      const isIncident = g.cat === "INCIDENTS";
+      const rows = structuredClone(g.rows).filter(r => r.driver);
+      if (!rows.length) return alert("Ajoutez au moins une ligne avec un pilote.");
+      if (!isIncident) {
+        const positions = rows.map(r => r.position);
+        if (positions.some(p => !(p >= 1))) return alert("Chaque ligne doit avoir une position.");
+        if (new Set(positions).size !== positions.length) return alert("Deux pilotes ont la même position.");
+        const names = rows.map(r => r.driver.toLowerCase());
+        if (new Set(names).size !== names.length) return alert("Un pilote apparaît deux fois.");
+        rows.sort((a, b) => a.position - b.position);
+      }
+      const saving = commit(session, d => {
+        const gp = d.calendar.find(x => x.name === g.name);
+        if (!gp) return;
+        if (g.cat === "RACE") { gp.results = rows; gp.status = "done"; }
+        else if (isIncident) gp.incidents = rows;
+        else gp.sessions = { ...gp.sessions, [g.cat]: rows };
+      });
+      if (g.cat === "RACE") { state.gp = null; goTab("standings"); }
+      else {
+        Object.assign(g, { rows: structuredClone(rows), note: null, error: null, message: `${SESSIONS[g.cat]} : enregistré.` });
+        renderTab();
+      }
+      await saving;
+    }
+  </script>
+</body>
+</html>
