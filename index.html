@@ -232,11 +232,12 @@
       <p class="muted" style="margin-top:6px;">Vos carrières sont sauvegardées en ligne</p>
     </div>
     <form class="card" id="auth-form">
-      <div class="field"><label for="auth-code">Code secret personnel</label><input type="password" id="auth-code" minlength="12" maxlength="128" autocomplete="current-password" required /></div>
-      <div class="field" id="auth-confirm-field" style="display:none;"><label for="auth-code-confirm">Confirme ton code secret</label><input type="password" id="auth-code-confirm" minlength="12" maxlength="128" autocomplete="new-password" /></div>
+      <div class="field"><label for="auth-email">Adresse email</label><input type="email" id="auth-email" placeholder="pilote@exemple.fr" maxlength="120" autocapitalize="none" autocomplete="email" required /></div>
+      <div class="field"><label for="auth-password">Mot de passe</label><input type="password" id="auth-password" minlength="8" maxlength="128" autocomplete="current-password" required /></div>
+      <div class="field" id="auth-confirm-field" style="display:none;"><label for="auth-password-confirm">Confirme ton mot de passe</label><input type="password" id="auth-password-confirm" minlength="8" maxlength="128" autocomplete="new-password" /></div>
       <button class="btn btn-primary" id="btn-login">Se connecter</button>
       <button class="btn btn-secondary" id="btn-auth-mode" type="button">Créer un compte</button>
-      <p class="muted" style="margin-top:12px;">Choisis un code d’au moins 12 caractères et conserve-le : sans email, il ne pourra pas être récupéré.</p>
+      <p class="muted" style="margin-top:12px;">Utilise ton email et un mot de passe. La confirmation d’email doit être désactivée dans Supabase.</p>
       <p id="auth-error" class="muted" style="margin-top:10px; text-align:center;" role="status"></p>
     </form>
   </section>
@@ -377,7 +378,6 @@
   <script>
     // ---------- Constantes ----------
     const API = {
-      auth: "auth",
       careers: "careers",
       analyzeScreenshot: "analyze-screenshot",
       generateInterview: "generate-interview",
@@ -451,8 +451,8 @@
     };
 
     const $ = (id) => document.getElementById(id);
+    let supabaseClient = null;
     let accountMode = "login";
-    let sessionToken = sessionStorage.getItem("gs_account_session") || null;
     let memoryStore = { solo: [], coop: [] };
 
     // Tout texte saisi par un pilote ou écrit par l'IA passe par esc() avant innerHTML.
@@ -505,37 +505,113 @@
       $("sync-text").textContent = labels[status];
     }
 
-    async function invokeEdge(body, token = sessionToken) {
-      const config = window.GRID_STORIES_SUPABASE || {};
-      if (!config.url || !config.anonKey) throw new Error("La connexion en ligne n'est pas configurée.");
-      let response;
-      try {
-        response = await fetch(`${config.url.replace(/\/$/, "")}/functions/v1/grid-stories`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            apikey: config.anonKey,
-            Authorization: `Bearer ${token || config.anonKey}`
-          },
-          body: JSON.stringify(body)
-        });
-      } catch {
-        throw new Error("Connexion au serveur impossible. Vérifie ton réseau.");
-      }
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !data) {
-        const error = new Error(data?.error || `Erreur serveur (${response.status})`);
-        error.status = response.status;
-        error.data = data;
-        throw error;
-      }
+    function throwBackendError(error, fallback = "Erreur de connexion à Supabase.") {
+      if (!error) return;
+      const wrapped = new Error(error.message || fallback);
+      wrapped.status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : error.status;
+      throw wrapped;
+    }
+
+    function careerFromRow(row) {
+      return {
+        ...row.data,
+        id: row.id,
+        ownerId: row.owner_id,
+        memberIds: row.member_ids,
+        code: row.code,
+        version: row.version,
+        savedAtIso: row.updated_at
+      };
+    }
+
+    function careerData(career) {
+      const { id, ownerId, memberIds, code, version, savedAtIso, _dirty, ...data } = career;
       return data;
     }
 
+    function newRoomCode() {
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = crypto.getRandomValues(new Uint8Array(6));
+      return "GS-" + Array.from(bytes, byte => alphabet[byte % alphabet.length]).join("");
+    }
+
     async function callBackend(url, body) {
-      if (url === API.auth || url === API.careers) {
-        if (url === API.careers && !state.playerId) throw new Error("Connecte-toi pour accéder aux carrières en ligne.");
-        return invokeEdge({ ...body, mode: body.mode || state.mode });
+      if (url === API.careers) {
+        if (!supabaseClient || !state.playerId) throw new Error("Connecte-toi pour accéder aux carrières en ligne.");
+        const mode = body.mode || state.mode;
+        if (body.action === "list") {
+          const { data, error } = await supabaseClient.from("careers").select("*").eq("mode", mode).order("updated_at", { ascending: false });
+          throwBackendError(error);
+          return { items: data.map(careerFromRow) };
+        }
+        if (body.action === "get") {
+          const { data, error } = await supabaseClient.from("careers").select("*").eq("id", body.id).maybeSingle();
+          throwBackendError(error);
+          if (!data) {
+            const missing = new Error("Cette carrière est introuvable ou vous n'y avez pas accès.");
+            missing.status = 404;
+            throw missing;
+          }
+          const career = careerFromRow(data);
+          return career.version === body.version ? { unchanged: true } : { career };
+        }
+        if (body.action === "save") {
+          const career = upgradeCareer(structuredClone(body.career));
+          const data = careerData(career);
+          if (Number.isInteger(career.version) && career.version > 0) {
+            const { data: updated, error } = await supabaseClient.from("careers")
+              .update({ data, version: career.version + 1, updated_at: new Date().toISOString() })
+              .eq("id", career.id).eq("version", career.version).select("*").maybeSingle();
+            throwBackendError(error);
+            if (updated) return { career: careerFromRow(updated) };
+
+            const { data: latest, error: latestError } = await supabaseClient.from("careers")
+              .select("*").eq("id", career.id).maybeSingle();
+            throwBackendError(latestError);
+            if (!latest) {
+              const missing = new Error("Cette carrière n'existe plus ou vous n'y avez pas accès.");
+              missing.status = 404;
+              throw missing;
+            }
+            const conflict = new Error("La carrière a été modifiée sur un autre appareil.");
+            conflict.status = 409;
+            conflict.data = { career: careerFromRow(latest) };
+            throw conflict;
+          }
+
+          for (let attempt = 0; attempt < 5; attempt++) {
+            const row = {
+              id: career.id,
+              mode,
+              owner_id: state.playerId,
+              member_ids: [state.playerId],
+              code: mode === "coop" ? newRoomCode() : null,
+              version: 1,
+              data
+            };
+            const { data: created, error } = await supabaseClient.from("careers").insert(row).select("*").single();
+            if (!error) return { career: careerFromRow(created) };
+            if (mode !== "coop" || error.code !== "23505" || attempt === 4) throwBackendError(error);
+          }
+        }
+        if (body.action === "join") {
+          const { data, error } = await supabaseClient.rpc("join_career", { invite_code: String(body.code || "").trim().toUpperCase() });
+          throwBackendError(error);
+          const row = Array.isArray(data) ? data[0] : data;
+          if (!row) throw new Error("Aucun salon ne correspond à ce code.");
+          return { career: careerFromRow(row) };
+        }
+        if (body.action === "delete") {
+          const { data, error } = await supabaseClient.from("careers").delete().eq("id", body.id).select("id").maybeSingle();
+          throwBackendError(error);
+          if (!data) {
+            const denied = new Error("Seul le propriétaire peut supprimer cette carrière.");
+            denied.status = 403;
+            throw denied;
+          }
+          return { deleted: true };
+        }
+        throw new Error("Action de carrière inconnue.");
       }
 
       if (url === API.generateInterview) {
@@ -764,17 +840,25 @@
 
     $("auth-form").onsubmit = async (event) => {
       event.preventDefault();
-      const code = $("auth-code").value;
-      if (accountMode === "signup" && code !== $("auth-code-confirm").value) {
-        showAuthMessage("Les deux codes ne correspondent pas.", true);
+      if (!supabaseClient) {
+        showAuthMessage("La connexion en ligne n'est pas configurée. Consulte le README.", true);
         return;
       }
       $("btn-login").disabled = true;
       try {
-        const { accountId, sessionToken: issuedToken } = await invokeEdge({ action: accountMode, code }, null);
-        sessionToken = issuedToken;
-        sessionStorage.setItem("gs_account_session", sessionToken);
-        updateSignedInUser({ id: accountId });
+        const email = $("auth-email").value.trim().toLowerCase();
+        const password = $("auth-password").value;
+        if (accountMode === "signup") {
+          if (password !== $("auth-password-confirm").value) throw new Error("Les mots de passe ne correspondent pas.");
+          const { data, error } = await supabaseClient.auth.signUp({ email, password });
+          if (error) throw error;
+          if (!data.session) throw new Error("Aucune session créée. Vérifie que Confirm email est désactivé dans Supabase et que cette adresse n’a pas déjà un compte.");
+          updateSignedInUser(data.user || data.session.user);
+        } else {
+          const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          updateSignedInUser(data.user);
+        }
       } catch (error) {
         showAuthMessage(error.message, true);
       } finally {
@@ -790,36 +874,35 @@
 
     function setAccountMode(mode) {
       accountMode = mode;
-      $("auth-code").value = "";
-      $("auth-code").autocomplete = mode === "signup" ? "new-password" : "current-password";
+      $("auth-password").value = "";
+      $("auth-password").autocomplete = mode === "signup" ? "new-password" : "current-password";
       $("auth-confirm-field").style.display = mode === "signup" ? "block" : "none";
-      $("auth-code-confirm").required = mode === "signup";
-      $("auth-code-confirm").value = "";
+      $("auth-password-confirm").required = mode === "signup";
+      $("auth-password-confirm").value = "";
       $("btn-login").textContent = mode === "signup" ? "Créer mon compte" : "Se connecter";
       $("btn-auth-mode").textContent = mode === "signup" ? "J’ai déjà un compte" : "Créer un compte";
-      showAuthMessage(mode === "signup" ? "Choisis un code secret d’au moins 12 caractères." : "");
+      showAuthMessage(mode === "signup" ? "Choisis un mot de passe d’au moins 8 caractères." : "");
     }
 
     function resetAuthForm() {
-      $("auth-code").value = "";
-      $("auth-code-confirm").value = "";
+      $("auth-email").value = "";
+      $("auth-password").value = "";
+      $("auth-password-confirm").value = "";
       setAccountMode("login");
     }
 
     $("btn-logout").onclick = async () => {
-      let logoutError = null;
-      try {
-        if (sessionToken) await invokeEdge({ action: "logout" });
-      } catch (error) {
-        logoutError = error.message;
+      if (supabaseClient) {
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) {
+          showAuthMessage(`Déconnexion impossible : ${error.message}`, true);
+          return;
+        }
       }
       closeCareer();
-      sessionToken = null;
-      sessionStorage.removeItem("gs_account_session");
       state.playerId = state.playerEmail = null;
       memoryStore = { solo: [], coop: [] };
       resetAuthForm();
-      if (logoutError) showAuthMessage(`Déconnexion locale effectuée ; la session serveur expire ultérieurement : ${logoutError}`, true);
       showScreen("screen-auth");
     };
 
@@ -827,27 +910,28 @@
       const config = window.GRID_STORIES_SUPABASE || {};
       if (!config.url || !config.anonKey) {
         showScreen("screen-auth");
-        showAuthMessage("La connexion en ligne n'est pas configurée. Consulte le README.", true);
-        return;
-      }
-      if (!sessionToken) {
-        showScreen("screen-auth");
+        showAuthMessage("Ajoute l’URL et la clé publique Supabase dans supabase-config.js.", true);
         return;
       }
       try {
-        const { accountId } = await invokeEdge({ action: "session" });
-        updateSignedInUser({ id: accountId });
+        const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+        supabaseClient = createClient(config.url, config.anonKey, {
+          auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
+        });
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error) throw error;
+        updateSignedInUser(data.session?.user || null);
+        supabaseClient.auth.onAuthStateChange((_event, session) => updateSignedInUser(session?.user || null));
       } catch (error) {
-        sessionToken = null;
-        sessionStorage.removeItem("gs_account_session");
+        console.error(error);
         showScreen("screen-auth");
-        showAuthMessage(`Session invalide ou expirée : ${error.message}`, true);
+        showAuthMessage(`Connexion à Supabase impossible : ${error.message}`, true);
       }
     }
 
     function updateSignedInUser(user) {
       state.playerId = user?.id || null;
-      state.playerEmail = user ? "Compte personnel" : null;
+      state.playerEmail = user?.email || null;
       if (user) showScreen("screen-home");
       else {
         closeCareer();

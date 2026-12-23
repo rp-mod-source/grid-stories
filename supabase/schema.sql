@@ -20,40 +20,19 @@ create table if not exists public.careers (
 create index if not exists careers_member_ids_idx
   on public.careers using gin (member_ids);
 
+drop function if exists public.consume_code_login_attempt(text);
+drop table if exists public.code_sessions;
+drop table if exists public.code_login_attempts;
+drop table if exists public.code_accounts;
+
 alter table public.careers enable row level security;
 
-create table if not exists public.code_accounts (
-  id uuid primary key references auth.users (id) on delete cascade,
-  code_lookup_hash text not null unique,
-  code_salt text not null,
-  code_hash text not null,
-  created_at timestamptz not null default now()
-);
-
-create table if not exists public.code_sessions (
-  token_hash text primary key,
-  account_id uuid not null references public.code_accounts (id) on delete cascade,
-  expires_at timestamptz not null,
-  created_at timestamptz not null default now()
-);
-
-create index if not exists code_sessions_expiry_idx
-  on public.code_sessions (expires_at);
-
-create table if not exists public.code_login_attempts (
-  source_hash text primary key,
-  window_started_at timestamptz not null,
-  attempts integer not null check (attempts > 0)
-);
-
-alter table public.code_accounts enable row level security;
-alter table public.code_sessions enable row level security;
-alter table public.code_login_attempts enable row level security;
-
-revoke all on table public.careers, public.code_accounts, public.code_sessions, public.code_login_attempts
-  from anon, authenticated;
-grant all on table public.careers, public.code_accounts, public.code_sessions, public.code_login_attempts
-  to service_role;
+revoke all on table public.careers from anon, authenticated;
+grant select, delete on table public.careers to authenticated;
+grant insert (id, mode, owner_id, member_ids, code, version, data, updated_at)
+  on public.careers to authenticated;
+grant update (data, version, updated_at)
+  on public.careers to authenticated;
 
 drop policy if exists "Members can read careers" on public.careers;
 create policy "Members can read careers"
@@ -76,37 +55,52 @@ create policy "Owners can delete careers"
   on public.careers for delete to authenticated
   using (auth.uid() = owner_id);
 
-create or replace function public.consume_code_login_attempt(source_hash text)
-returns boolean
+create or replace function public.join_career(invite_code text)
+returns setof public.careers
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  attempts_used integer;
+  joining_user uuid := auth.uid();
 begin
-  delete from public.code_login_attempts
-    where window_started_at < now() - interval '1 day';
+  if joining_user is null then
+    raise exception 'Authentication required' using errcode = '42501';
+  end if;
 
-  insert into public.code_login_attempts as rate_limit
-    (source_hash, window_started_at, attempts)
-  values (source_hash, now(), 1)
-  on conflict (source_hash) do update
-    set window_started_at = case
-          when rate_limit.window_started_at <= now() - interval '10 minutes' then now()
-          else rate_limit.window_started_at
-        end,
-        attempts = case
-          when rate_limit.window_started_at <= now() - interval '10 minutes' then 1
-          else rate_limit.attempts + 1
-        end
-  returning rate_limit.attempts into attempts_used;
+  return query
+    select c.*
+    from public.careers as c
+    where c.code = upper(btrim(invite_code))
+      and c.mode = 'coop'
+      and joining_user = any(c.member_ids);
+  if found then
+    return;
+  end if;
 
-  return attempts_used <= 10;
+  if not exists (
+    select 1 from public.careers as c
+    where c.code = upper(btrim(invite_code)) and c.mode = 'coop'
+  ) then
+    raise exception 'No career matches this code' using errcode = 'P0002';
+  end if;
+
+  return query
+    update public.careers as c
+    set member_ids = array_append(c.member_ids, joining_user),
+        version = c.version + 1,
+        updated_at = now()
+    where c.code = upper(btrim(invite_code))
+      and c.mode = 'coop'
+      and cardinality(c.member_ids) < 2
+    returning c.*;
+  if found then
+    return;
+  end if;
+
+  raise exception 'This career is full' using errcode = '42501';
 end;
 $$;
 
-revoke all on function public.consume_code_login_attempt(text) from public, anon, authenticated;
-grant execute on function public.consume_code_login_attempt(text) to service_role;
-
-drop function if exists public.join_career(text);
+revoke all on function public.join_career(text) from public;
+grant execute on function public.join_career(text) to authenticated;
