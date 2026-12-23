@@ -229,12 +229,12 @@
   <section id="screen-auth" class="screen full-center">
     <div style="text-align:center; margin-bottom:28px;">
       <h1 class="splash-title" style="font-size:2rem; animation:none;">GRID STORIES</h1>
-      <p class="muted" style="margin-top:6px;">Vos carrières sont enregistrées uniquement dans ce navigateur</p>
+      <p class="muted" style="margin-top:6px;">Vos carrières sont sauvegardées en ligne</p>
     </div>
     <form class="card" id="auth-form">
-      <div class="field"><label for="auth-email">Pseudo ou Email pilote</label><input type="text" id="auth-email" placeholder="pilote@gridstories.app" maxlength="120" autocapitalize="none" autocomplete="username" /></div>
-      <button class="btn btn-primary" id="btn-login">Continuer</button>
-      <p class="muted" style="margin-top:12px;">Il n'y a pas de mot de passe : choisissez un identifiant difficile à deviner.</p>
+      <div class="field"><label for="auth-email">Adresse email</label><input type="email" id="auth-email" placeholder="pilote@exemple.fr" maxlength="120" autocapitalize="none" autocomplete="email" required /></div>
+      <button class="btn btn-primary" id="btn-login">Recevoir mon lien de connexion</button>
+      <p class="muted" style="margin-top:12px;">Nous vous enverrons un lien sécurisé par email. Vos carrières seront disponibles sur vos appareils.</p>
       <p id="auth-error" class="error-text" style="margin-top:10px; text-align:center;" role="alert"></p>
     </form>
   </section>
@@ -247,9 +247,9 @@
     </button>
     <button class="hero-choice" id="btn-go-coop">
       <h2>COOP CAREER</h2>
-      <p>5 emplacements de sauvegarde • Deux pilotes sur le même appareil</p>
+      <p>5 salons en ligne • Jouez à deux sur des appareils différents</p>
     </button>
-    <p class="pilot-line">Pilote : <strong id="home-player"></strong> <button class="link-btn" id="btn-logout">Changer</button></p>
+    <p class="pilot-line">Connecté : <strong id="home-player"></strong> <button class="link-btn" id="btn-logout">Se déconnecter</button></p>
   </section>
 
   <!-- 3. MENU SOLO -->
@@ -371,13 +371,14 @@
   <datalist id="known-drivers"></datalist>
   <datalist id="known-teams"></datalist>
 
+  <script src="./supabase-config.js"></script>
   <script>
     // ---------- Constantes ----------
-    const NETLIFY_API = {
-      careers: "/.netlify/functions/careers",
-      analyzeScreenshot: "/.netlify/functions/analyze-screenshot",
-      generateInterview: "/.netlify/functions/generate-interview",
-      generateMedia: "/.netlify/functions/generate-media"
+    const API = {
+      careers: "careers",
+      analyzeScreenshot: "analyze-screenshot",
+      generateInterview: "generate-interview",
+      generateMedia: "generate-media"
     };
 
     const OFFICIAL_TEAMS = [
@@ -431,7 +432,8 @@
 
     // ---------- État ----------
     const state = {
-      playerId: localStorage.getItem("gs_player_id") || null,
+      playerId: null,
+      playerEmail: null,
       mode: null,
       session: null,        // carrière ouverte : voir newSession()
       pollTimer: null,
@@ -446,6 +448,8 @@
     };
 
     const $ = (id) => document.getElementById(id);
+    let supabaseClient = null;
+    let memoryStore = { solo: [], coop: [] };
 
     // Tout texte saisi par un pilote ou écrit par l'IA passe par esc() avant innerHTML.
     const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => (
@@ -487,80 +491,126 @@
       $(id).classList.add("active");
       $("app-header").style.display = id === "screen-auth" ? "none" : "flex";
       $("career-nav").style.display = id === "screen-career" ? "flex" : "none";
-      $("home-player").textContent = state.playerId || "";
+      $("home-player").textContent = state.playerEmail || state.playerId || "";
       window.scrollTo(0, 0);
     }
 
     function setSyncStatus(status) {
-      const labels = { saving: "Sauvegarde en cours...", error: "Sauvegarde locale indisponible", saved: "Sauvegarde locale effectuée" };
+      const labels = { saving: "Sauvegarde en ligne...", error: "Erreur de sauvegarde en ligne", saved: "Sauvegardé en ligne" };
       $("sync-dot").className = "sync-dot" + (status === "saved" ? "" : " " + status);
       $("sync-text").textContent = labels[status];
     }
 
-    // ---------- Moteur local autonome ----------
-    // Aucun appel réseau ni service externe n'est requis. Les données restent dans localStorage.
-    async function callNetlify(url, bodyObj) {
-      const body = { ...bodyObj, playerId: state.playerId };
-      body.mode ||= state.mode;
+    function throwBackendError(error, fallback = "Erreur de connexion à Supabase.") {
+      if (!error) return;
+      const wrapped = new Error(error.message || fallback);
+      wrapped.status = error.code === "P0002" ? 404 : error.code === "42501" ? 403 : error.status;
+      throw wrapped;
+    }
 
-      if (url === NETLIFY_API.careers) {
-        const action = body.action;
-        if (action === "list") {
-          const items = (readLocalStore()[body.mode] || []).filter(isMine);
-          return { items };
+    function careerFromRow(row) {
+      return {
+        ...row.data,
+        id: row.id,
+        ownerId: row.owner_id,
+        memberIds: row.member_ids,
+        code: row.code,
+        version: row.version,
+        savedAtIso: row.updated_at
+      };
+    }
+
+    function careerData(career) {
+      const { id, ownerId, memberIds, code, version, savedAtIso, _dirty, ...data } = career;
+      return data;
+    }
+
+    function newRoomCode() {
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = crypto.getRandomValues(new Uint8Array(6));
+      return "GS-" + Array.from(bytes, byte => alphabet[byte % alphabet.length]).join("");
+    }
+
+    async function callBackend(url, body) {
+      if (url === API.careers) {
+        if (!supabaseClient || !state.playerId) throw new Error("Connectez-vous pour accéder aux carrières en ligne.");
+        const mode = body.mode || state.mode;
+        if (body.action === "list") {
+          const { data, error } = await supabaseClient.from("careers").select("*").eq("mode", mode).order("updated_at", { ascending: false });
+          throwBackendError(error);
+          return { items: data.map(careerFromRow) };
         }
-        if (action === "get") {
-          const career = (readLocalStore()[body.mode] || []).find(c => c.id === body.id && isMine(c));
-          if (!career) {
-            const error = new Error("Cette carrière n'existe plus.");
-            error.status = 404;
-            throw error;
+        if (body.action === "get") {
+          const { data, error } = await supabaseClient.from("careers").select("*").eq("id", body.id).maybeSingle();
+          throwBackendError(error);
+          if (!data) {
+            const missing = new Error("Cette carrière est introuvable ou vous n'y avez pas accès.");
+            missing.status = 404;
+            throw missing;
           }
-          if (career.version === body.version) return { unchanged: true };
-          return { career };
+          const career = careerFromRow(data);
+          return career.version === body.version ? { unchanged: true } : { career };
         }
-        if (action === "save") {
+        if (body.action === "save") {
           const career = upgradeCareer(structuredClone(body.career));
-          career.memberIds = career.memberIds?.length ? career.memberIds : [state.playerId];
-          career.ownerId ||= state.playerId;
-          career.savedAtIso = new Date().toISOString();
-          career.version = Number.isInteger(career.version) ? career.version + 1 : 1;
-          if (body.mode === "coop" && !career.code) {
-            const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-            const bytes = crypto.getRandomValues(new Uint8Array(4));
-            career.code = "GS-" + Array.from(bytes, b => alphabet[b % alphabet.length]).join("");
-          }
-          cacheCareer(body.mode, career, false);
-          return { career };
-        }
-        if (action === "join") {
-          const code = String(body.code || "").trim().toUpperCase();
-          const career = (readLocalStore().coop || []).find(c => c.code === code);
-          if (!career) {
-            const error = new Error("Aucun salon local ne correspond à ce code.");
-            error.status = 404;
-            throw error;
-          }
-          if (!career.memberIds.includes(state.playerId)) {
-            if (career.memberIds.length >= 2) {
-              const error = new Error("Ce salon est déjà complet.");
-              error.status = 403;
-              throw error;
+          const data = careerData(career);
+          if (Number.isInteger(career.version) && career.version > 0) {
+            const { data: updated, error } = await supabaseClient.from("careers")
+              .update({ data, version: career.version + 1, updated_at: new Date().toISOString() })
+              .eq("id", career.id).eq("version", career.version).select("*").maybeSingle();
+            throwBackendError(error);
+            if (updated) return { career: careerFromRow(updated) };
+
+            const { data: latest, error: latestError } = await supabaseClient.from("careers")
+              .select("*").eq("id", career.id).maybeSingle();
+            throwBackendError(latestError);
+            if (!latest) {
+              const missing = new Error("Cette carrière n'existe plus ou vous n'y avez pas accès.");
+              missing.status = 404;
+              throw missing;
             }
-            career.memberIds.push(state.playerId);
-            career.version = (career.version || 0) + 1;
-            cacheCareer("coop", career, false);
+            const conflict = new Error("La carrière a été modifiée sur un autre appareil.");
+            conflict.status = 409;
+            conflict.data = { career: careerFromRow(latest) };
+            throw conflict;
           }
-          return { career };
+
+          for (let attempt = 0; attempt < 5; attempt++) {
+            const row = {
+              id: career.id,
+              mode,
+              owner_id: state.playerId,
+              member_ids: [state.playerId],
+              code: mode === "coop" ? newRoomCode() : null,
+              version: 1,
+              data
+            };
+            const { data: created, error } = await supabaseClient.from("careers").insert(row).select("*").single();
+            if (!error) return { career: careerFromRow(created) };
+            if (mode !== "coop" || error.code !== "23505" || attempt === 4) throwBackendError(error);
+          }
         }
-        if (action === "delete") {
-          uncacheCareer(body.mode, body.id);
+        if (body.action === "join") {
+          const { data, error } = await supabaseClient.rpc("join_career", { invite_code: String(body.code || "").trim().toUpperCase() });
+          throwBackendError(error);
+          const row = Array.isArray(data) ? data[0] : data;
+          if (!row) throw new Error("Aucun salon ne correspond à ce code.");
+          return { career: careerFromRow(row) };
+        }
+        if (body.action === "delete") {
+          const { data, error } = await supabaseClient.from("careers").delete().eq("id", body.id).select("id").maybeSingle();
+          throwBackendError(error);
+          if (!data) {
+            const denied = new Error("Seul le propriétaire peut supprimer cette carrière.");
+            denied.status = 403;
+            throw denied;
+          }
           return { deleted: true };
         }
-        throw new Error("Action locale inconnue.");
+        throw new Error("Action de carrière inconnue.");
       }
 
-      if (url === NETLIFY_API.generateInterview) {
+      if (url === API.generateInterview) {
         const context = body.careerContext || {};
         const count = Math.max(1, Math.min(6, Number(body.numQuestions) || 3));
         const driver = context.interviewedDriver || "notre pilote";
@@ -595,7 +645,7 @@
         return { title: body.type || "Conférence de presse", questions };
       }
 
-      if (url === NETLIFY_API.generateMedia) {
+      if (url === API.generateMedia) {
         const context = body.careerContext || {};
         const topic = body.topic || "Présentation de la saison";
         const leading = context.standings?.drivers?.[0];
@@ -605,77 +655,52 @@
         };
       }
 
-      if (url === NETLIFY_API.analyzeScreenshot) {
+      if (url === API.analyzeScreenshot) {
         return {
           results: [],
           incidents: [],
-          note: "La lecture automatique de captures n'est pas disponible hors ligne. Saisissez les résultats manuellement."
+          note: "La lecture automatique de captures n'est pas configurée. Saisissez les résultats manuellement."
         };
       }
 
       throw new Error("Fonction locale indisponible.");
     }
 
-    // ---------- Cache local ----------
-    // `_dirty` marque une carrière modifiée hors ligne, à renvoyer au serveur.
-    function readLocalStore() {
-      try { return JSON.parse(localStorage.getItem("gs_store_v1")) || {}; }
-      catch { return {}; }
-    }
-    function writeLocalStore(store) {
-      try { localStorage.setItem("gs_store_v1", JSON.stringify(store)); }
-      catch (e) { console.warn("Cache local indisponible", e); }
-    }
+    // Cache en mémoire uniquement : les sauvegardes persistantes sont dans Supabase.
+    const readMemoryStore = () => structuredClone(memoryStore);
+    const writeMemoryStore = (store) => { memoryStore = store; };
     const isMine = (c) => (c.memberIds || []).includes(state.playerId);
-    const cachedCareer = (mode, id) => (readLocalStore()[mode] || []).find(c => c.id === id && isMine(c));
-    function cacheCareer(mode, career, dirty) {
-      const store = readLocalStore();
+    const cachedCareer = (mode, id) => (readMemoryStore()[mode] || []).find(c => c.id === id && isMine(c));
+    function cacheCareer(mode, career) {
+      const store = readMemoryStore();
       const list = (store[mode] || []).filter(c => c.id !== career.id);
-      const { _dirty, ...clean } = career;
-      list.unshift(dirty ? { ...clean, _dirty: true } : clean);
+      list.unshift(career);
       store[mode] = list;
-      writeLocalStore(store);
+      writeMemoryStore(store);
     }
     function uncacheCareer(mode, id) {
-      const store = readLocalStore();
+      const store = readMemoryStore();
       store[mode] = (store[mode] || []).filter(c => c.id !== id);
-      writeLocalStore(store);
-    }
-
-    async function pushOfflineChanges(mode) {
-      for (const career of (readLocalStore()[mode] || []).filter(c => c._dirty && isMine(c))) {
-        try {
-          const res = await callNetlify(NETLIFY_API.careers, { action: "save", mode, career });
-          cacheCareer(mode, res.career, false);
-        } catch (e) {
-          // Une version plus récente existe en ligne : elle est conservée.
-          if (e.status === 409 && e.data?.career) cacheCareer(mode, e.data.career, false);
-          else if (e.status === 404) uncacheCareer(mode, career.id);
-        }
-      }
+      writeMemoryStore(store);
     }
 
     async function listCareers(mode) {
       try {
-        await pushOfflineChanges(mode);
-        const { items } = await callNetlify(NETLIFY_API.careers, { action: "list", mode });
-        const store = readLocalStore();
-        const waiting = (store[mode] || []).filter(c => c._dirty || !isMine(c));
-        store[mode] = [...waiting, ...items.filter(i => !waiting.some(w => w.id === i.id))];
-        writeLocalStore(store);
-        setSyncStatus(store[mode].some(c => c._dirty && isMine(c)) ? "error" : "saved");
+        const { items } = await callBackend(API.careers, { action: "list", mode });
+        const store = readMemoryStore();
+        store[mode] = items;
+        writeMemoryStore(store);
+        setSyncStatus("saved");
       } catch (e) {
         console.error(e);
         setSyncStatus("error");
       }
-      return (readLocalStore()[mode] || []).filter(isMine);
+      return (readMemoryStore()[mode] || []).filter(isMine);
     }
 
     async function removeCareer(mode, career) {
-      if (career.version) {
-        try { await callNetlify(NETLIFY_API.careers, { action: "delete", id: career.id }); }
-        catch (e) { if (e.status !== 404) return alert("Suppression impossible : " + e.message); }
-      }
+      try { await callBackend(API.careers, { action: "delete", mode, id: career.id }); }
+      catch (e) { return alert("Suppression impossible : " + e.message); }
       uncacheCareer(mode, career.id);
     }
 
@@ -730,7 +755,7 @@
     // enregistré entre-temps (409), elle est réappliquée sur la version du serveur : rien n'est perdu.
     // Une modification doit donc pouvoir être rejouée sans effet en double.
     function newSession(mode, id, career) {
-      return { mode, id, career: upgradeCareer(career), pending: [], dirty: Boolean(career?._dirty), flushing: null };
+      return { mode, id, career: upgradeCareer(career), pending: [], dirty: false, flushing: null };
     }
 
     function commit(session, change) {
@@ -739,7 +764,7 @@
       session.career = draft;
       session.pending.push(change);
       session.dirty = true;
-      cacheCareer(session.mode, draft, true);
+      cacheCareer(session.mode, draft);
       return flush(session);
     }
 
@@ -755,7 +780,7 @@
         report("saving");
         const sentCount = session.pending.length;
         try {
-          const res = await callNetlify(NETLIFY_API.careers, { action: "save", mode: session.mode, career: session.career });
+          const res = await callBackend(API.careers, { action: "save", mode: session.mode, career: session.career });
           session.pending.splice(0, sentCount);
           rebase(session, res.career);
         } catch (e) {
@@ -781,7 +806,7 @@
       }, upgradeCareer(structuredClone(serverCareer)));
       session.career = next;
       session.dirty = session.pending.length > 0;
-      cacheCareer(session.mode, next, session.dirty);
+      cacheCareer(session.mode, next);
     }
 
     function careerGone(session) {
@@ -809,23 +834,73 @@
         `<option value="">Personne, un pilote de plus</option>`;
     }
 
-    showScreen(state.playerId ? "screen-home" : "screen-auth");
-
-    $("auth-form").onsubmit = (event) => {
+    $("auth-form").onsubmit = async (event) => {
       event.preventDefault();
       const value = $("auth-email").value.trim().toLowerCase();
-      $("auth-error").textContent = value ? "" : "Veuillez saisir un pseudo ou email.";
+      $("auth-error").textContent = "";
       if (!value) return;
-      state.playerId = value;
-      localStorage.setItem("gs_player_id", value);
-      showScreen("screen-home");
+      if (!supabaseClient) {
+        $("auth-error").textContent = "La connexion en ligne n'est pas encore configurée. Consultez le fichier README.";
+        return;
+      }
+      $("btn-login").disabled = true;
+      try {
+        const { error } = await supabaseClient.auth.signInWithOtp({
+          email: value,
+          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
+        });
+        if (error) throw error;
+        $("auth-error").textContent = "Lien envoyé. Consultez votre boîte email pour vous connecter.";
+      } catch (error) {
+        $("auth-error").textContent = `Envoi impossible : ${error.message}`;
+      } finally {
+        $("btn-login").disabled = false;
+      }
     };
-    $("btn-logout").onclick = () => {
-      localStorage.removeItem("gs_player_id");
-      state.playerId = null;
+    $("btn-logout").onclick = async () => {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      closeCareer();
+      state.playerId = state.playerEmail = null;
+      memoryStore = { solo: [], coop: [] };
       $("auth-email").value = "";
       showScreen("screen-auth");
     };
+
+    async function initializeAuth() {
+      const config = window.GRID_STORIES_SUPABASE || {};
+      if (!config.url || !config.anonKey) {
+        showScreen("screen-auth");
+        $("auth-error").textContent = "Ajoutez l'URL et la clé publique Supabase dans supabase-config.js pour activer les sauvegardes en ligne.";
+        return;
+      }
+      try {
+        const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
+        supabaseClient = createClient(config.url, config.anonKey, {
+          auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+        });
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error) throw error;
+        updateSignedInUser(data.session?.user || null);
+        supabaseClient.auth.onAuthStateChange((_event, session) => updateSignedInUser(session?.user || null));
+      } catch (error) {
+        console.error(error);
+        showScreen("screen-auth");
+        $("auth-error").textContent = `Connexion à Supabase impossible : ${error.message}`;
+      }
+    }
+
+    function updateSignedInUser(user) {
+      state.playerId = user?.id || null;
+      state.playerEmail = user?.email || null;
+      if (user) showScreen("screen-home");
+      else {
+        closeCareer();
+        memoryStore = { solo: [], coop: [] };
+        showScreen("screen-auth");
+      }
+    }
+
+    initializeAuth();
 
     $("header-home-btn").onclick = () => { closeCareer(); showScreen("screen-home"); };
     document.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => showScreen(b.dataset.nav));
@@ -851,7 +926,7 @@
         div.innerHTML = `
           <div class="card-title"><span>${esc(fullName(d))}</span><span style="color:var(--text-red);">#${esc(d.number)}</span></div>
           <p class="muted">${esc(d.team)} • ${esc(c.seasonName)} • Dernier GP : ${esc(lastGP)}</p>
-          <p class="muted" style="margin-top:4px;">${c._dirty ? "En attente de synchronisation" : `Sauvegarde : ${new Date(c.savedAtIso).toLocaleString("fr-FR")}`}</p>
+          <p class="muted" style="margin-top:4px;">${c.savedAtIso ? `Sauvegardée en ligne : ${new Date(c.savedAtIso).toLocaleString("fr-FR")}` : "Sauvegardée en ligne"}</p>
           <div class="row">
             <button class="btn btn-primary btn-sm" data-act="open">Reprendre</button>
             <button class="btn btn-danger btn-sm" data-act="delete">Supprimer</button>
@@ -916,8 +991,8 @@
       if (!code) return;
       $("btn-coop-join-submit").disabled = true;
       try {
-        const { career } = await callNetlify(NETLIFY_API.careers, { action: "join", code });
-        cacheCareer("coop", career, false);
+        const { career } = await callBackend(API.careers, { action: "join", code });
+        cacheCareer("coop", career);
         $("coop-join-code").value = "";
         $("coop-join-box").style.display = "none";
         enterCoopLobby(career);
@@ -1027,15 +1102,13 @@
       takeSeat(career, driver, replacedId);
       setSyncStatus("saving");
       try {
-        const res = await callNetlify(NETLIFY_API.careers, { action: "save", mode, career });
-        cacheCareer(mode, res.career, false);
+        const res = await callBackend(API.careers, { action: "save", mode, career });
+        cacheCareer(mode, res.career);
         setSyncStatus("saved");
         if (mode === "coop") return enterCoopLobby(res.career);
       } catch (e) {
         setSyncStatus("error");
-        // Une carrière Solo peut démarrer hors ligne ; un salon a besoin du serveur pour son code.
-        if (mode === "coop" || (e.status && e.status < 500)) throw e;
-        cacheCareer(mode, career, true);
+        throw e;
       }
       openCareer(mode, career.id);
     }
@@ -1050,10 +1123,10 @@
       const tick = async () => {
         if (document.hidden) return;
         try {
-          const res = await callNetlify(NETLIFY_API.careers, { action: "get", id: room.id, version });
+          const res = await callBackend(API.careers, { action: "get", id: room.id, version });
           if (!res.career || !$("screen-coop-lobby").classList.contains("active")) return;
           version = res.career.version;
-          cacheCareer("coop", res.career, false);
+          cacheCareer("coop", res.career);
           renderLobby(res.career);
           setSyncStatus("saved");
         } catch (e) {
@@ -1096,7 +1169,7 @@
       await syncSession(session);
       if (state.session !== session) return;
       if (!session.career) {
-        $("career-tab-content").innerHTML = `<div class="card"><p class="error-text">Carrière inaccessible hors ligne. Nouvel essai automatique...</p></div>`;
+        $("career-tab-content").innerHTML = `<div class="card"><p class="error-text">Impossible de charger cette carrière depuis Supabase. Vérifiez la connexion et les réglages de la base.</p></div>`;
       } else {
         startCareer(session);
       }
@@ -1116,13 +1189,13 @@
       if (session.dirty || session.flushing) return flush(session);
       const firstLoad = !session.career;
       try {
-        const res = await callNetlify(NETLIFY_API.careers, { action: "get", id: session.id, version: session.career?.version });
+        const res = await callBackend(API.careers, { action: "get", mode: session.mode, id: session.id, version: session.career?.version });
         if (state.session !== session) return;
         setSyncStatus("saved");
         // Une modification faite pendant l'appel est prioritaire sur cette réponse.
         if (res.unchanged || session.dirty || (session.career?.version || 0) >= res.career.version) return;
         session.career = upgradeCareer(res.career);
-        cacheCareer(session.mode, session.career, false);
+        cacheCareer(session.mode, session.career);
         if (firstLoad && state.pollTimer) startCareer(session);
         else if (state.pollTimer) refreshView(session);
       } catch (e) {
@@ -1236,7 +1309,7 @@
       (state.busy ? `<p class="busy-text" role="status">${esc(state.busy)}</p>` : "") +
       (state.notice ? `<p class="error-text" role="alert">${esc(state.notice)}</p>` : "");
 
-    /** L'IA travaille sur une carrière connue du serveur : envoie d'abord celle créée hors ligne. */
+    /** Attend la fin d'une écriture distante avant d'utiliser la carrière. */
     async function ensureSynced(session) {
       if (session.dirty && !(await flush(session))) {
         throw new Error("Impossible d'enregistrer la carrière sur cet appareil.");
@@ -1379,7 +1452,7 @@
           (c.media || []).map(m => `<article class="card"><p class="muted">${esc([m.outlet, m.date].filter(Boolean).join(" • "))}</p><h3 style="margin:6px 0 10px;">${esc(m.headline)}</h3><p style="font-size:0.95rem; white-space:pre-line;">${esc(m.body)}</p></article>`).join("");
         $("btn-gen-article").onclick = () => withAi("Rédaction de l'article en cours...", async (session) => {
           const last = lastDoneGp(session.career);
-          const article = await callNetlify(NETLIFY_API.generateMedia, {
+          const article = await callBackend(API.generateMedia, {
             careerId: session.id,
             careerContext: careerContext(session.career),
             topic: last ? `Grand Prix : ${last.name}` : "Présentation de la saison"
@@ -1468,7 +1541,7 @@
           const sprintEnabled = $("set-sprint").value === "true";
           const settings = { numQuestions: Number($("set-questions").value), dramaLevel: $("set-drama").value };
           const ok = await commit(state.session, d => { Object.assign(d, { seasonName, sprintEnabled, pointsSystem: points, settings }); });
-          if ($("settings-status")) $("settings-status").textContent = ok ? "Paramètres enregistrés." : "Enregistré sur ce téléphone, envoi dès le retour du réseau.";
+          if ($("settings-status")) $("settings-status").textContent = ok ? "Paramètres sauvegardés en ligne." : "Échec de la sauvegarde en ligne. Vérifiez votre connexion.";
         };
       }
     };
@@ -1477,7 +1550,7 @@
     function launchInterview(type) {
       return withAi("Préparation de la conférence en cours...", async (session) => {
         const c = session.career;
-        const it = await callNetlify(NETLIFY_API.generateInterview, {
+        const it = await callBackend(API.generateInterview, {
           careerId: session.id,
           careerContext: careerContext(c),
           type,
@@ -1705,7 +1778,7 @@
         await ensureSynced(session);
         const imageBase64List = [];
         for (const file of files) imageBase64List.push(await imageToDataUrl(file, 1568));
-        const data = await callNetlify(NETLIFY_API.analyzeScreenshot, { careerId: session.id, imageBase64List, category: g.cat, ...vocabulary });
+        const data = await callBackend(API.analyzeScreenshot, { careerId: session.id, imageBase64List, category: g.cat, ...vocabulary });
         const rows = g.cat === "INCIDENTS" ? data.incidents : data.results;
         g.note = data.note;
         if (rows.length) g.rows = rows;
