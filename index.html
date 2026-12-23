@@ -232,10 +232,15 @@
       <p class="muted" style="margin-top:6px;">Vos carrières sont sauvegardées en ligne</p>
     </div>
     <form class="card" id="auth-form">
-      <div class="field"><label for="auth-email">Adresse email</label><input type="email" id="auth-email" placeholder="pilote@exemple.fr" maxlength="120" autocapitalize="none" autocomplete="email" required /></div>
-      <button class="btn btn-primary" id="btn-login">Recevoir mon lien de connexion</button>
-      <p class="muted" style="margin-top:12px;">Nous vous enverrons un lien sécurisé par email. Vos carrières seront disponibles sur vos appareils.</p>
-      <p id="auth-error" class="error-text" style="margin-top:10px; text-align:center;" role="alert"></p>
+      <div class="field" id="auth-email-field"><label for="auth-email">Adresse email</label><input type="email" id="auth-email" placeholder="pilote@exemple.fr" maxlength="120" autocapitalize="none" autocomplete="email" required /></div>
+      <div class="field" id="auth-code-field" style="display:none;"><label for="auth-code">Code reçu par email</label><input type="text" id="auth-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" pattern="[0-9]{6,8}" /></div>
+      <button class="btn btn-primary" id="btn-login">Envoyer un code</button>
+      <div class="row" id="auth-code-actions" style="display:none;">
+        <button class="link-btn" id="btn-resend-code" type="button">Renvoyer le code</button>
+        <button class="link-btn" id="btn-change-email" type="button">Changer d’adresse</button>
+      </div>
+      <p class="muted" style="margin-top:12px;">Nous vous enverrons un code à usage unique par email. Vos carrières seront disponibles sur vos appareils.</p>
+      <p id="auth-error" class="muted" style="margin-top:10px; text-align:center;" role="status"></p>
     </form>
   </section>
 
@@ -449,6 +454,7 @@
 
     const $ = (id) => document.getElementById(id);
     let supabaseClient = null;
+    let pendingEmail = null;
     let memoryStore = { solo: [], coop: [] };
 
     // Tout texte saisi par un pilote ou écrit par l'IA passe par esc() avant innerHTML.
@@ -836,33 +842,80 @@
 
     $("auth-form").onsubmit = async (event) => {
       event.preventDefault();
-      const value = $("auth-email").value.trim().toLowerCase();
-      $("auth-error").textContent = "";
-      if (!value) return;
       if (!supabaseClient) {
-        $("auth-error").textContent = "La connexion en ligne n'est pas encore configurée. Consultez le fichier README.";
+        showAuthMessage("La connexion en ligne n'est pas encore configurée. Consultez le fichier README.", true);
         return;
       }
       $("btn-login").disabled = true;
       try {
-        const { error } = await supabaseClient.auth.signInWithOtp({
-          email: value,
-          options: { emailRedirectTo: `${window.location.origin}${window.location.pathname}` }
-        });
-        if (error) throw error;
-        $("auth-error").textContent = "Lien envoyé. Consultez votre boîte email pour vous connecter.";
+        if (!pendingEmail) {
+          pendingEmail = $("auth-email").value.trim().toLowerCase();
+          const { error } = await supabaseClient.auth.signInWithOtp({ email: pendingEmail });
+          if (error) {
+            pendingEmail = null;
+            throw error;
+          }
+          $("auth-email-field").style.display = "none";
+          $("auth-code-field").style.display = "block";
+          $("auth-code-actions").style.display = "flex";
+          $("auth-code").required = true;
+          $("btn-login").textContent = "Valider le code";
+          $("auth-code").focus();
+          showAuthMessage("Code envoyé. Saisis-le ici pour te connecter.");
+        } else {
+          const token = $("auth-code").value.trim();
+          const { data, error } = await supabaseClient.auth.verifyOtp({
+            email: pendingEmail,
+            token,
+            type: "email"
+          });
+          if (error) throw error;
+          pendingEmail = null;
+          updateSignedInUser(data.user || null);
+        }
       } catch (error) {
-        $("auth-error").textContent = `Envoi impossible : ${error.message}`;
+        showAuthMessage(`Connexion impossible : ${error.message}`, true);
       } finally {
         $("btn-login").disabled = false;
       }
     };
+    $("btn-resend-code").onclick = async () => {
+      if (!pendingEmail || !supabaseClient) return;
+      $("btn-resend-code").disabled = true;
+      try {
+        const { error } = await supabaseClient.auth.signInWithOtp({ email: pendingEmail });
+        if (error) throw error;
+        showAuthMessage("Un nouveau code a été envoyé.");
+      } catch (error) {
+        showAuthMessage(`Renvoi impossible : ${error.message}`, true);
+      } finally {
+        $("btn-resend-code").disabled = false;
+      }
+    };
+    $("btn-change-email").onclick = () => resetAuthForm();
+
+    function showAuthMessage(message, isError = false) {
+      $("auth-error").textContent = message;
+      $("auth-error").className = isError ? "error-text" : "muted";
+    }
+
+    function resetAuthForm() {
+      pendingEmail = null;
+      $("auth-email").value = "";
+      $("auth-code").value = "";
+      $("auth-code").required = false;
+      $("auth-email-field").style.display = "block";
+      $("auth-code-field").style.display = "none";
+      $("auth-code-actions").style.display = "none";
+      $("btn-login").textContent = "Envoyer un code";
+      showAuthMessage("");
+    }
     $("btn-logout").onclick = async () => {
       if (supabaseClient) await supabaseClient.auth.signOut();
       closeCareer();
       state.playerId = state.playerEmail = null;
       memoryStore = { solo: [], coop: [] };
-      $("auth-email").value = "";
+      resetAuthForm();
       showScreen("screen-auth");
     };
 
@@ -876,7 +929,7 @@
       try {
         const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
         supabaseClient = createClient(config.url, config.anonKey, {
-          auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+          auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false }
         });
         const { data, error } = await supabaseClient.auth.getSession();
         if (error) throw error;
@@ -885,7 +938,7 @@
       } catch (error) {
         console.error(error);
         showScreen("screen-auth");
-        $("auth-error").textContent = `Connexion à Supabase impossible : ${error.message}`;
+        showAuthMessage(`Connexion à Supabase impossible : ${error.message}`, true);
       }
     }
 

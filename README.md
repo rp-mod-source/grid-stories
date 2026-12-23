@@ -6,7 +6,7 @@ Application de suivi de carrière F1 25. Le site statique est prévu pour GitHub
 
 1. Crée un projet sur [supabase.com](https://supabase.com/).
 2. Dans **SQL Editor**, exécute le contenu de [`supabase/schema.sql`](supabase/schema.sql). Les politiques RLS limitent l'accès aux propriétaires et aux membres des salons.
-3. Dans **Authentication → URL Configuration**, définis comme URL du site `https://rp-mod-source.github.io/grid-stories/` et ajoute cette même URL aux redirections autorisées. Active la connexion par email.
+3. Dans **Authentication → Email Templates → Magic Link**, configure le modèle pour afficher le code avec `{{ .Token }}` (et non un lien `{{ .ConfirmationURL }}`).
 4. Dans **Project Settings → API**, copie l'URL du projet et la clé publique `anon`/`publishable` dans `supabase-config.js`.
 
 La clé publique est prévue pour le navigateur ; ne mets jamais la clé `service_role` dans ce dépôt. Les règles RLS protègent les données.
@@ -18,7 +18,7 @@ Dans **Settings → Pages**, choisis **GitHub Actions** comme source. Dans **Act
 ## Fonctionnalités
 
 - 3 carrières Solo et 5 salons Coop enregistrés en base
-- Accès sécurisé par lien de connexion email
+- Connexion par code à usage unique envoyé par email
 - Partage des salons Coop entre appareils via un code
 - Classements, calendrier, résultats, articles et interviews
 - Saisie manuelle des résultats ; l'analyse automatique d'images nécessite un service IA externe
